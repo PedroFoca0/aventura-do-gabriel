@@ -112,3 +112,8 @@ for(const t of ["Começar a missão de hoje","O que fazer agora","Agora é esta 
   assert(app.includes(t),"texto fácil: "+t);
 for(const c of [".steps li",".bigbtn",".nextstep",".welcome","min-height:52px","min-height:64px","@keyframes celebrate"])
   assert(css.includes(c),"css fácil: "+c);
+
+// login: campo de senha largo, botão Ver pequeno ao lado (não espremer o input)
+assert(css.includes(".login-card .showpass{width:auto"),"botão Ver sem width:100% do login-card");
+assert(css.includes(".passrow input{flex:1 1 auto;min-width:0;width:auto}"),"input de senha ocupa a linha");
+assert(app.includes('autocomplete="email"')&&app.includes('autocomplete="current-password"'),"autocomplete login");

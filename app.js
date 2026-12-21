@@ -138,7 +138,7 @@ function renderLogin(){
   <li>Digite a <strong>senha</strong>.</li>
   <li>Toque no botão verde <strong>Entrar</strong>.</li></ol>
   <form id="loginForm"><label for="loginEmail">1. E-mail dos pais</label>
-  <input id="loginEmail" name="email" type="email" required autocomplete="username" inputmode="email" placeholder="exemplo: familia@email.com">
+  <input id="loginEmail" name="email" type="email" required autocomplete="email" inputmode="email" placeholder="exemplo: familia@email.com">
   <label for="loginPass">2. Senha</label>
   <div class="passrow"><input id="loginPass" name="password" type="password" required autocomplete="current-password" placeholder="digite a senha">
   <button type="button" class="ghost showpass" id="showPass">👁️ Ver</button></div>
