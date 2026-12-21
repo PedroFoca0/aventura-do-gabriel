@@ -52,6 +52,15 @@ begin
   end loop;
 end $$;
 
+-- Grants da Data API (obrigatórios: o projeto foi criado sem concessão
+-- automática; RLS sozinha não libera acesso e o insert falha com 42501).
+-- Só authenticated (pais logados); anon continua sem nenhum acesso.
+grant select, insert, update, delete on public.completions to authenticated;
+grant select, insert, update, delete on public.events to authenticated;
+grant select, insert, update, delete on public.game_plays to authenticated;
+grant select, insert, update, delete on public.app_settings to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
 -- Bucket privado de fotos
 insert into storage.buckets (id, name, public)
 values ('gabriel-fotos','gabriel-fotos', false)

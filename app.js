@@ -148,10 +148,14 @@ function renderLogin(){
     try{
       if(DEMO){state.user={email:f.get("email")}}
       else{const {data,error}=await sb.auth.signInWithPassword({email:String(f.get("email")).trim(),password:f.get("password")});
-        if(error)throw error;state.user=data.user}
+        if(error){const err=new Error("auth");err.cause=error;throw err}
+        state.user=data.user}
       await loadAll();state.tab="mapa";render();
     }catch(e){btn.disabled=false;btn.textContent="Entrar na aventura ▶";
-      document.getElementById("loginErr").textContent="Não consegui entrar: e-mail ou senha não conferem. Confira e tente de novo."}
+      console.error("Erro no login:",e.cause||e);
+      document.getElementById("loginErr").textContent=e.message==="auth"
+        ?"Não consegui entrar: e-mail ou senha não conferem. Confira e tente de novo."
+        :"Você entrou, mas não consegui carregar o progresso: "+saveErrorText(e)}
   };
 }
 
@@ -458,12 +462,41 @@ function bindSheet(){
   cam.onchange=()=>pick(cam);gal.onchange=()=>pick(gal);
   document.getElementById("sheetConfirm").onclick=ev=>confirmSheet(ev.target);
 }
+async function shrinkPhoto(file){
+  // Foto de iPhone pode vir enorme ou em HEIC: reduz para no máximo
+  // 1600px e converte para JPEG antes de enviar.
+  try{
+    const bmp=await createImageBitmap(file,{imageOrientation:"from-image"});
+    const scale=Math.min(1,1600/Math.max(bmp.width,bmp.height));
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.round(bmp.width*scale);canvas.height=Math.round(bmp.height*scale);
+    canvas.getContext("2d").drawImage(bmp,0,0,canvas.width,canvas.height);
+    const blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.82));
+    if(blob)return blob;
+  }catch(e){console.warn("Não consegui reduzir a foto, enviando original.",e)}
+  return file;
+}
 async function uploadPhoto(file,phase,task){
-  const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
-  const path=`fase-${phase}/tarefa-${task+1}-${Date.now()}.${ext}`;
-  const up=await sb.storage.from("gabriel-fotos").upload(path,file,{contentType:file.type||"image/jpeg"});
+  const blob=await shrinkPhoto(file);
+  const path=`fase-${phase}/tarefa-${task+1}-${Date.now()}.jpg`;
+  const up=await sb.storage.from("gabriel-fotos").upload(path,blob,{contentType:"image/jpeg"});
   if(up.error)throw up.error;
   return path;
+}
+function saveErrorText(e){
+  console.error("Erro ao salvar:",e);
+  const code=String(e?.code||e?.statusCode||""),msg=String(e?.message||e||"");
+  if(code==="42501"||/permission denied/i.test(msg))
+    return "Não consegui salvar: o banco recusou por permissão. Avise o Pedro para rodar a correção de permissões no Supabase.";
+  if(code==="23505"||/duplicate|unique/i.test(msg))
+    return "Esta tarefa já estava concluída. Feche e abra a aba para ver o progresso atualizado.";
+  if(/jwt|token|session/i.test(msg))
+    return "A sessão venceu. Saia e entre de novo com o login dos pais, depois tente outra vez.";
+  if(/payload|too large|exceeded/i.test(msg))
+    return "A foto ficou grande demais para enviar. Tire outra foto e tente de novo.";
+  if(/row-level security|unauthorized|403/i.test(msg))
+    return "Não consegui salvar: acesso recusado para esta conta. Confira se entrou com o login dos pais.";
+  return "Não consegui salvar a foto ("+(msg||"erro desconhecido")+"). Tente de novo; se repetir, mande um print desta mensagem.";
 }
 async function confirmSheet(btn){
   const s=state.sheet;if(!s||!s.file)return;
@@ -499,7 +532,7 @@ async function confirmSheet(btn){
     render();
   }catch(e){
     btn.disabled=false;btn.textContent=s.mode==="replace"?"Salvar nova foto":"Concluir com esta foto ⭐";
-    document.getElementById("sheetErr").textContent="Não consegui salvar a foto. Confira a internet e tente de novo.";
+    document.getElementById("sheetErr").textContent=saveErrorText(e);
   }
 }
 async function undoCompletion(id){

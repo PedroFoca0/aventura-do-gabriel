@@ -74,8 +74,16 @@ const hash=f=>crypto.createHash("sha256").update(fs.readFileSync(__dirname+"/../
 for(const f of ["styles.css","app.js","config.js"])
   assert(html.includes(`${f}?v=${hash(f)}`),`cache-busting ${f}`);
 
+// foto: redução antes do upload e erro com causa real
+assert(app.includes("shrinkPhoto")&&app.includes("1600"),"reduz foto grande antes de enviar");
+assert(app.includes("saveErrorText")&&app.includes("42501"),"erro mostra a causa");
+assert(!app.includes("Confira a internet"),"sem culpar a internet sem prova");
+
 // segurança no schema
 assert(schema.includes("enable row level security"));
+for(const t of ["completions","events","game_plays","app_settings"])
+  assert(schema.includes(`grant select, insert, update, delete on public.${t} to authenticated`),`grant ${t}`);
+assert(schema.includes("grant usage, select on all sequences"),"grant sequences");
 assert(schema.includes("to authenticated"));
 assert(!schema.includes("to anon"));
 assert(schema.includes("'gabriel-fotos','gabriel-fotos', false"),"bucket privado");
