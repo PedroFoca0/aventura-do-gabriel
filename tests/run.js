@@ -58,7 +58,7 @@ assert(app.includes("Desfazer registro errado")&&app.includes("Missões de repar
 assert(app.includes("Observação"),"observação do escorregão");
 
 // PIN: criação com confirmação, trava ao sair, bloqueio temporário
-assert(app.includes("Confirme o PIN")&&app.includes("gabriel-pin-lock"));
+assert(app.includes("mesmos 4 números de novo")&&app.includes("gabriel-pin-lock"));
 assert(app.includes("state.pinOk=false"),"trava fecha ao sair");
 
 // jogo: histórico, trancado X/3
@@ -99,3 +99,12 @@ assert(!schema.includes("to anon"));
 assert(schema.includes("'gabriel-fotos','gabriel-fotos', false"),"bucket privado");
 assert(!/service_role|secret/i.test(config.replace(/NUNCA.*\n/,"")),"sem segredo no config");
 console.log("OK — todos os testes passaram");
+
+// fácil para os pais: fluxo óbvio, passos numerados, botões grandes
+for(const t of ["Começar a missão de hoje","O que fazer agora","Agora é esta tarefa",
+  "Tirar foto e concluir esta tarefa","Jogar agora","Senha errada ou e-mail errado",
+  "Salvando a foto","Área só dos adultos","O que é?","Como recupera?",
+  "Como funciona, passo a passo","gabriel-bemvindo","showPass"])
+  assert(app.includes(t),"texto fácil: "+t);
+for(const c of [".steps li",".bigbtn",".nextstep",".welcome","min-height:52px","min-height:64px","@keyframes celebrate"])
+  assert(css.includes(c),"css fácil: "+c);

@@ -60,9 +60,8 @@ function totals(){
 }
 async function sha(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("gabriel:"+t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
 function instruction(p,task){
-  return `Adulto, leia em voz alta: “${task}”. O foco da fase é ${p.focus}. `+
-  `O Gabriel faz na folha impressa ou falando, no ritmo dele — ajude só se ele pedir. `+
-  `Quando terminar, tirem uma foto juntos para concluir.`;
+  return `Leia em voz alta: “${task}”. O Gabriel faz na folha impressa ou falando, no ritmo dele. `+
+  `Ajude só se ele pedir. Terminou? Tire uma foto juntos para concluir.`;
 }
 
 // ---------- dados ----------
@@ -115,7 +114,7 @@ function render(){
   <div class="wrap ${state.tab==="jogo"?"wide":""}">
     ${state.tab==="mapa"?skyHero(`<p class="lead">30 fases de letrinhas nas férias — uma missão curtinha por dia, sempre juntos.</p>
     <div class="hud"><span class="pill">📅 ${daysDone()}/30 dias</span><span class="pill">⭐ ${done}/90 tarefas</span><span class="pill">📸 ${done} fotos</span></div>`):""}
-    ${state.msg?`<p class="ok toast">${esc(state.msg)}</p>`:""}
+    ${state.msg?`<p class="ok toast celebrate" role="status">${esc(state.msg)}</p>`:""}
     ${body}
     ${state.tab==="mapa"?`<p class="muted center">Sem pressa e sem nota: pular um dia não estraga nada. É só continuar de onde pararam, no ritmo do Gabriel.</p>`:""}
     </div>
@@ -135,27 +134,35 @@ function renderLogin(){
   app.innerHTML=`<div class="loginwrap">
   ${skyHero(`<p class="lead">30 fases de letrinhas nas férias, sempre juntos.</p>`)}
   <section class="login-card pop"><h2>🔐 Acesso da família</h2>
-  <p class="muted center">Entre com o login dos pais para ver o mapa, as fotos e o progresso. Sem login, nada aparece.</p>
-  <form id="loginForm"><label for="loginEmail">E-mail</label>
-  <input id="loginEmail" name="email" type="email" required autocomplete="username" placeholder="e-mail dos pais">
-  <label for="loginPass">Senha</label>
-  <input id="loginPass" name="password" type="password" required autocomplete="current-password" placeholder="senha dos pais">
+  <ol class="steps"><li>Digite o <strong>e-mail dos pais</strong>.</li>
+  <li>Digite a <strong>senha</strong>.</li>
+  <li>Toque no botão verde <strong>Entrar</strong>.</li></ol>
+  <form id="loginForm"><label for="loginEmail">1. E-mail dos pais</label>
+  <input id="loginEmail" name="email" type="email" required autocomplete="username" inputmode="email" placeholder="exemplo: familia@email.com">
+  <label for="loginPass">2. Senha</label>
+  <div class="passrow"><input id="loginPass" name="password" type="password" required autocomplete="current-password" placeholder="digite a senha">
+  <button type="button" class="ghost showpass" id="showPass">👁️ Ver</button></div>
   <p class="err" id="loginErr" role="alert"></p>
-  <button id="loginBtn">${DEMO?"Entrar (demonstração local)":"Entrar na aventura ▶"}</button></form></section></div>`;
+  <button id="loginBtn">${DEMO?"Entrar (demonstração local)":"▶ Entrar na aventura"}</button></form>
+  <p class="muted center">Sem login, nenhuma foto aparece. É só para a família. 💚</p></section></div>`;
+  document.getElementById("showPass").onclick=ev=>{
+    const inp=document.getElementById("loginPass");
+    inp.type=inp.type==="password"?"text":"password";
+    ev.target.textContent=inp.type==="password"?"👁️ Ver":"🙈 Esconder";inp.focus()};
   document.getElementById("loginForm").onsubmit=async ev=>{
     ev.preventDefault();const f=new FormData(ev.target);
-    const btn=document.getElementById("loginBtn");btn.disabled=true;btn.textContent="Entrando…";
+    const btn=document.getElementById("loginBtn");btn.disabled=true;btn.textContent="Entrando… só um instante ⏳";
     try{
       if(DEMO){state.user={email:f.get("email")}}
       else{const {data,error}=await sb.auth.signInWithPassword({email:String(f.get("email")).trim(),password:f.get("password")});
         if(error){const err=new Error("auth");err.cause=error;throw err}
         state.user=data.user}
       await loadAll();state.tab="mapa";render();
-    }catch(e){btn.disabled=false;btn.textContent="Entrar na aventura ▶";
+    }catch(e){btn.disabled=false;btn.textContent="▶ Entrar na aventura";
       console.error("Erro no login:",e.cause||e);
       document.getElementById("loginErr").textContent=e.message==="auth"
-        ?"Não consegui entrar: e-mail ou senha não conferem. Confira e tente de novo."
-        :"Você entrou, mas não consegui carregar o progresso: "+saveErrorText(e)}
+        ?"Senha errada ou e-mail errado. Confira com calma e tente de novo. 🙂"
+        :"A senha estava certa, mas não consegui carregar o progresso. Toque em Entrar de novo."}
   };
 }
 
@@ -163,12 +170,27 @@ function renderLogin(){
 function viewMap(){
   const cur=currentPhase(),done=doneCount(),unlocked=unlockedPhases();
   const allDone=done===90;
-  return `<button class="mission pop" data-phase="${cur}">▶ Missão de hoje · Fase ${cur} de 30 — ${esc(PHASES[cur-1].title)}
-  <small>${allDone?"Aventura completa! 🎉":`${phaseDone(cur)}/3 tarefas feitas · 10 a 15 minutinhos, juntos`}</small></button>
-  <p class="center">Façam a atividade na folha ou falando, fora da tela. Depois voltem aqui, tirem a foto juntos e marquem a tarefa!</p>
+  const welcome=!localStorage.getItem("gabriel-bemvindo")?`<section class="card welcome pop">
+  <h2>👋 Olá, Júlio e Adriana!</h2>
+  <ol class="steps"><li>Toquem no botão verde <strong>Começar a missão de hoje</strong>.</li>
+  <li>Façam as <strong>3 tarefinhas</strong> com o Gabriel, na folha impressa.</li>
+  <li>Tirem uma <strong>foto juntos</strong> em cada tarefa para concluir. Depois o jogo libera! 🏃</li></ol>
+  <button class="bigbtn" id="welcomeOk">Entendi, vamos começar ▶</button></section>`:"";
+  const nextStep=allDone?`<section class="card nextstep pop"><h2>🎉 Aventura completa!</h2>
+  <p>Vocês fizeram tudo! Vejam as fotos na trajetória.</p>
+  <button class="bigbtn" data-goto="trajetoria">📸 Ver as fotos da aventura</button></section>`
+  :unlocked.length?`<section class="card nextstep pop"><h2>🏃 O jogo está liberado!</h2>
+  <p>As tarefas estão prontas. Agora é a vez de jogar.</p>
+  <button class="bigbtn purple" data-goto="jogo">▶ Jogar agora</button></section>`
+  :`<section class="card nextstep pop"><h2>👉 O que fazer agora</h2>
+  <ol class="steps"><li>Toquem em <strong>Começar a missão de hoje</strong>.</li>
+  <li>Façam a tarefinha com o Gabriel.</li>
+  <li>Tirem a <strong>foto juntos</strong> e toquem em concluir.</li></ol></section>`;
+  return `${welcome}${nextStep}<button class="mission pop" data-phase="${cur}">${allDone?"🏆 Ver a última fase":phaseDone(cur)>0?"▶ Continuar a missão de hoje":"▶ Começar a missão de hoje"} · Fase ${cur} de 30 — ${esc(PHASES[cur-1].title)}
+  <small>${allDone?"Aventura completa! 🎉":`${phaseDone(cur)} de 3 tarefas prontas · 10 a 15 minutinhos, juntos`}</small></button>
   <button class="${unlocked.length?"gamebtn":"gamebtn locked"}" data-goto="jogo">${unlocked.length?
-    `🏃 Jogo liberado! Corrida das Letras da Fase ${unlocked[0].n}`:
-    `🔒 Corrida das Letras — complete as 3 tarefas do dia com foto para liberar uma rodada (${phaseDone(cur)}/3)`}</button>
+    `▶ Jogar agora — Corrida das Letras liberada! 🏃`:
+    `🔒 Jogo trancado — faltam ${3-phaseDone(cur)} tarefa(s) com foto para liberar`}</button>
   <section class="card present pop"><h2>🎁 Presente ao completar 100%!</h2>
   <p>Se o Gabriel completar 100% da aventura — todas as 90 tarefas — ele ganha um presente!</p>
   <div class="bar"><i style="width:${done/90*100}%"></i><span class="giftmark">🎁</span></div>
@@ -194,9 +216,11 @@ function viewPhase(n){
   return `<section class="card pop"><button class="ghost" data-back>← Voltar ao mapa</button>
   <div class="phasehead ${BIOME_TEX[p.biomeIdx]}"><p>FASE ${n} DE 30 · ${esc(p.biome.toUpperCase())} · FOCO: ${esc(p.focus)}</p>
   <h2>${esc(p.title)}</h2></div>
-  <p>🧒 Um adulto lê em voz alta, o Gabriel faz na folha ou falando, e depois vocês tiram a <strong>foto juntos</strong> para marcar cada tarefa.</p>
+  <ol class="steps"><li>Um adulto <strong>lê em voz alta</strong> o que fazer.</li>
+  <li>O Gabriel faz na <strong>folha impressa</strong> ou falando.</li>
+  <li>Vocês tiram uma <strong>foto juntos</strong> e tocam no botão verde.</li></ol>
   <div class="segs">${[0,1,2].map(i=>`<i class="${d>i?"on":""}"></i>`).join("")}</div>
-  <p class="muted"><strong>${d}/3</strong> tarefas desta fase</p>
+  <p class="muted"><strong>${d} de 3</strong> tarefas prontas nesta fase</p>
   ${n===13?'<p class="warn">✂️ Atenção: recorte só com tesoura sem ponta e um adulto ao lado o tempo todo.</p>':""}
   ${p.tasks.map((task,i)=>{
     const comp=state.completions.find(c=>c.phase===n&&c.task===i+1);
@@ -210,13 +234,17 @@ function viewPhase(n){
       <div class="actions"><button class="ghost" data-replace="${i}">📸 Trocar foto</button>
       <button class="danger" data-undo="${comp.id}">↩️ Desfazer conclusão</button></div>
       </div>${url?`<img class="photo" src="${esc(url)}" alt="Foto juntos da tarefa ${i+1} da fase ${n}">`:""}</div>`;
-    return `<div class="task"><div style="flex:1;min-width:0"><h3>${i+1}. ${esc(task)}</h3>
+    const isNext=p.tasks.findIndex((_,j)=>!state.completions.some(c=>c.phase===n&&c.task===j+1))===i;
+    return `<div class="task ${isNext?"next":""}" ${isNext?'id="nextTask"':""}><div style="flex:1;min-width:0">
+      ${isNext?'<p class="nexttag">👉 Agora é esta tarefa</p>':""}
+      <h3>${i+1}. ${esc(task)}</h3>
       <p class="instr">📖 ${esc(instruction(p,task))}</p>
-      <button class="bigphoto" data-photo="${i}">📸 Tirar foto juntos e concluir</button>
+      <button class="bigphoto" data-photo="${i}">📸 Tirar foto e concluir esta tarefa</button>
       </div></div>`;
   }).join("")}
-  ${d===3?`<p class="ok banner">🎉 Fase completa! Vocês ganharam 1 diamante 💎</p>
-  <button class="gamebtn" data-goto="jogo">🏃 Jogar a Corrida das Letras</button>`:""}
+  ${d===3?`<p class="ok banner celebrate">🎉 Fase completa! Vocês ganharam 1 diamante 💎 ⭐⭐⭐</p>
+  <button class="gamebtn" data-goto="jogo">▶ Jogar agora 🏃</button>
+  <button class="ghost bigbtn" data-back>🗺️ Voltar ao mapa</button>`:""}
   </section>`;
 }
 
@@ -225,21 +253,25 @@ function viewSheet(){
   const s=state.sheet,p=PHASES[s.phase-1];
   return `<div class="sheetback" id="sheetBack"><section class="sheet" role="dialog" aria-label="Foto da tarefa">
   <h2>📸 ${s.mode==="replace"?"Trocar a foto":"Foto juntos!"}</h2>
-  <p>Fase ${s.phase} · Tarefa ${s.task+1}: <strong>${esc(p.tasks[s.task])}</strong><br>
-  <span class="muted">A foto é obrigatória e fica só no app da família, com login.</span></p>
-  ${s.preview?`<img class="preview" src="${esc(s.preview)}" alt="Prévia da foto escolhida">`:""}
+  <p>Fase ${s.phase} · Tarefa ${s.task+1}: <strong>${esc(p.tasks[s.task])}</strong></p>
+  <ol class="steps"><li>Toque em <strong>Câmera</strong> para tirar a foto agora, ou em <strong>Galeria</strong> para escolher uma foto pronta.</li>
+  <li>Confira se a foto apareceu aqui embaixo.</li>
+  <li>Toque no botão amarelo <strong>Concluir com esta foto</strong>.</li></ol>
+  ${s.preview?`<img class="preview" src="${esc(s.preview)}" alt="Prévia da foto escolhida">`
+    :`<p class="photohint">📸 A foto vai aparecer aqui.</p>`}
   <div class="row">
-    <button id="sheetCamera">📷 Câmera</button>
-    <button class="purple" id="sheetGallery">🖼️ Galeria</button>
+    <button id="sheetCamera">📷 Tirar foto agora</button>
+    <button class="purple" id="sheetGallery">🖼️ Escolher da galeria</button>
   </div>
   <input type="file" id="sheetFileCamera" accept="image/*" capture="environment" hidden>
   <input type="file" id="sheetFileGallery" accept="image/*" hidden>
-  <label>Quem fez junto?
+  <label>Quem fez a tarefa junto com o Gabriel?
     <select id="sheetWho">${["Júlio","Adriana","Júlio e Adriana"].map(w=>
       `<option ${w===s.who?"selected":""}>${w}</option>`).join("")}</select></label>
   <p class="err" id="sheetErr"></p>
-  <div class="row"><button class="ghost" id="sheetCancel">Cancelar</button>
-  <button class="gold" id="sheetConfirm" ${s.file?"":"disabled"}>${s.mode==="replace"?"Salvar nova foto":"Concluir com esta foto ⭐"}</button></div>
+  ${s.file?"":'<p class="muted center">Primeiro escolha a foto para o botão amarelo liberar. 👆</p>'}
+  <div class="row"><button class="ghost" id="sheetCancel">Voltar</button>
+  <button class="gold" id="sheetConfirm" ${s.file?"":"disabled"}>${s.mode==="replace"?"Salvar nova foto":"⭐ Concluir com esta foto"}</button></div>
   </section></div>`;
 }
 function openSheet(phase,task,mode){
@@ -292,9 +324,13 @@ function pinLock(){try{return JSON.parse(localStorage.getItem(pinLockKey))||{fai
 function viewPin(){
   const creating=!state.pinHash||state.creatingPin;
   const lock=pinLock(),wait=Math.max(0,Math.ceil((lock.until-Date.now())/1000));
-  return `<section class="card pinwrap pop"><h2>🔒 Área dos adultos</h2>
-  <p>${creating?(state.pinHash?"Crie o novo PIN de 4 números.":"Primeira abertura: Júlio e Adriana, criem um PIN de 4 números. Sem PIN padrão — quem abrir primeiro cria."):
-    "Digite o PIN de 4 números para abrir esta área."}</p>
+  return `<section class="card pinwrap pop"><h2>🔒 Área só dos adultos</h2>
+  <p>Esta parte é só para o Júlio e a Adriana. O Gabriel não precisa entrar aqui.</p>
+  ${creating?`<ol class="steps"><li>Escolham <strong>4 números</strong> fáceis de lembrar.</li>
+  <li>Toquem nos números aqui embaixo.</li>
+  <li>Toquem nos <strong>mesmos 4 números de novo</strong> para confirmar.</li></ol>
+  <p>${state.pinHash?"Criando o novo PIN:":"Primeira vez aqui: vocês criam o PIN agora. Guardem bem!"}</p>`
+  :`<p>Toquem nos <strong>4 números do PIN</strong> para abrir.</p>`}
   <div class="dots" id="pinDots">○○○○</div>
   <p class="err" id="pinErr">${wait?`Muitas tentativas. Aguarde ${wait}s e tente de novo.`:""}</p>
   <div class="pinpad">${[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map(d=>d===""?"<span></span>":
@@ -314,9 +350,9 @@ function bindPin(){
     if(d==="⌫")entered=entered.slice(0,-1);else if(entered.length<4)entered+=d;
     show();if(entered.length<4)return;
     if(creating&&first===null){first=entered;entered="";show();
-      err.textContent="Confirme o PIN digitando de novo.";err.className="muted";return}
+      err.textContent="Agora toquem nos mesmos 4 números de novo para confirmar. 👍";err.className="muted";return}
     if(creating&&entered!==first){first=null;entered="";show();dots.classList.add("shake");
-      err.textContent="Os PINs não bateram. Comece de novo.";err.className="err";return}
+      err.textContent="Os números não foram iguais. Vamos começar de novo, com calma.";err.className="err";return}
     const h=await sha(entered);
     if(creating){
       const wasChange=!!state.pinHash;
@@ -331,7 +367,7 @@ function bindPin(){
       if(fails>=5){localStorage.setItem(pinLockKey,JSON.stringify({fails:0,until:Date.now()+60000}));
         err.textContent="PIN errado 5 vezes. Trava de 60 segundos — aguarde e tente de novo.";render()}
       else{localStorage.setItem(pinLockKey,JSON.stringify({fails,until:0}));
-        err.textContent=`PIN errado. Tente de novo (${fails}/5).`;err.className="err"}
+        err.textContent=`PIN errado. Confira os números e tente de novo.`;err.className="err"}
     }
   });
 }
@@ -346,8 +382,13 @@ async function setPin(hash){
 function viewSlips(){
   const pend=pendingSlips();
   return `<section class="card pop"><h2>🪨 Escorregões</h2>
-  <p>Registrar um escorregão tira <strong>10 XP e 1 diamante</strong>, sem apagar tarefas nem fotos.
-  A missão de reparo devolve tudo. 💪</p>
+  <p><strong>O que é?</strong> Quando o Gabriel quebra um combinado, vocês registram aqui.
+  Ele perde <strong>10 XP e 1 diamante 💎</strong>, mas <strong>não perde nenhuma tarefa nem foto</strong>.</p>
+  <p><strong>Como recupera?</strong> Fazendo uma boa ação combinada com vocês — aí tocam em
+  <strong>Reparar</strong> aqui embaixo e ele ganha tudo de volta. 💪</p>
+  <ol class="steps"><li>Escolham quem está registrando.</li>
+  <li>Escolham o que aconteceu.</li>
+  <li>Toquem no botão laranja <strong>Registrar escorregão</strong>.</li></ol>
   <form id="slipForm">
   <p><label>Quem registra? <select name="who"><option>Júlio</option><option>Adriana</option></select></label></p>
   <p><label>O que aconteceu? <select name="cat">
@@ -362,7 +403,7 @@ function viewSlips(){
     <p class="muted">Registrado por ${esc(s.registered_by)} · ${fmtDate(s.created_at)}</p>
     <div class="actions"><label>Reparou com
       <select id="repairWho-${s.id}"><option>Júlio</option><option>Adriana</option></select></label>
-    <button data-repair="${s.id}">🔧 Reparar e devolver</button></div>
+    <button class="bigbtn" data-repair="${s.id}">🔧 Ele reparou! Devolver XP e diamante</button></div>
     </div></div>`).join(""):"<p>Nenhuma pendente. 🎉</p>"}
   <h3>📜 Histórico completo</h3>
   ${state.events.length?`<ul class="timeline">${[...state.events].reverse().map(e=>
@@ -381,8 +422,13 @@ function viewParents(){
   <p>Para o Gabriel, a meta exibida é <strong>100% (90 tarefas)</strong>. O presente já fica garantido com <strong>80% — ${goal} tarefas</strong>. Ele não sabe disso: nas telas dele só aparece 100%.</p>
   <div class="bar"><i style="width:${Math.min(100,done/goal*100)}%"></i><span class="giftmark">🎁</span></div>
   <p>${done>=goal?"✅ Presente garantido! Vocês decidem quando entregar.":`Faltam ${goal-done} tarefas para garantir o presente (${done}/${goal}).`}</p>
-  <h3>📖 Como funciona</h3>
-  <p>Horário tranquilo, um adulto lê em voz alta, folha por 10–15 minutos, foto juntos vale +10 XP e três tarefas valem 1 diamante. Sem nota, sem comparação e sem pressa; pular um dia não estraga nada. Não promete leitura em 30 dias nem substitui a escola. As fotos ficam só neste app, com login dos pais. Cuidado com a tesoura na Fase 13 (sem ponta, adulto ao lado).</p>
+  <h3>📖 Como funciona, passo a passo</h3>
+  <ol class="steps"><li>Escolham um <strong>horário tranquilo</strong>, sem pressa.</li>
+  <li>Um adulto <strong>lê em voz alta</strong> a tarefinha.</li>
+  <li>O Gabriel faz na <strong>folha impressa</strong>, por 10 a 15 minutinhos.</li>
+  <li>Tirem uma <strong>foto juntos</strong> e toquem em concluir. Cada foto vale +10 XP ⭐.</li>
+  <li>Fez as 3 tarefas do dia? Ganha <strong>1 diamante 💎</strong> e o <strong>jogo libera</strong> 🏃.</li></ol>
+  <p>Sem nota, sem comparação e sem pressa: pular um dia não estraga nada. As fotos ficam só aqui, com o login de vocês. Na Fase 13, tesoura só sem ponta e com um adulto ao lado. ✂️</p>
   <h3>🏃 Corrida das Letras — pula com a letra certa</h3>
   <p>Libera após as 3 tarefas do dia com foto, 1 rodada por dia completo. O Gabriel corre de lado, igual ao joguinho do dinossauro sem internet: quando o obstáculo vem, ele só pula clicando na letra certa. Conforme avança, o bioma muda. Celular: tocar no botão da letra. Computador: tecla da letra, 1/2/3, ou setas para escolher e espaço/Enter para pular. Acerto de primeira +2 XP, 7+ acertos +1 diamante, errar só tropeça. O jogo não conta para o presente.</p>
   <h3>📊 Resumo</h3>
@@ -405,10 +451,13 @@ function viewGame(){
     `<li>Fase ${p.phase}: <strong>${p.score}/10</strong> · +${p.xp_earned} XP${p.diamond_earned?" · +1 💎":""} · ${fmtDate(p.created_at)}</li>`).join("")}</ul>`:"";
   if(!next)return `<section class="card pop"><h2>🏃 Corrida das Letras</h2>
     <div class="lockedgame"><div class="big">🔒🏃</div>
-    <p>O jogo libera depois de completar as <strong>3 tarefas do dia com foto</strong>. Uma rodada curtinha por dia completo.</p>
+    <p>O jogo ainda está <strong>trancado 🔒</strong>.</p>
+    <ol class="steps"><li>Façam as <strong>3 tarefas do dia</strong> com o Gabriel.</li>
+    <li>Tirem a <strong>foto juntos</strong> em cada uma.</li>
+    <li>Voltem aqui: o jogo libera sozinho! 🏃</li></ol>
     <div class="segs" style="max-width:340px;margin:12px auto">${[0,1,2].map(i=>`<i class="${phaseDone(cur)>i?"on":""}"></i>`).join("")}</div>
     <p><strong>Progresso da Fase ${cur} (${esc(PHASES[cur-1].title)}): ${phaseDone(cur)}/3</strong></p>
-    <button data-phase="${cur}">▶ Ir para a missão de hoje</button></div>${history}</section>`;
+    <button class="bigbtn" data-phase="${cur}">▶ Começar a missão de hoje</button></div>${history}</section>`;
   return `<section class="card pop"><h2>🏃 Corrida das Letras — Fase ${next.n}: ${esc(next.title)}</h2>
   <p class="center">O Gabriel corre de lado, igual ao joguinho do dinossauro sem internet!
   Quando o obstáculo vem, <strong>clique na letra certa para ele pular</strong>.
@@ -420,13 +469,19 @@ function viewGame(){
   <p class="dots10" id="gameDots">${"○".repeat(10)}</p>
   <div id="gameStage"><canvas id="gameCanvas" width="960" height="420" aria-label="Gabriel correndo de lado; clique na letra certa para pular o obstáculo"></canvas></div>
   <div class="keys" id="gameKeys"></div>
-  <p class="center"><button id="startGame" class="gold" style="font-size:20px;padding:14px 26px">▶ Começar a corrida</button></p>
+  <ol class="steps"><li>Toquem em <strong>Começar a corrida</strong>.</li>
+  <li>Olhem a letra pedida no aviso grande.</li>
+  <li>Toquem no <strong>botão com a mesma letra</strong> para o Gabriel pular.</li></ol>
+  <p class="center"><button id="startGame" class="gold bigbtn">▶ Começar a corrida</button></p>
   <p class="muted center">10 pulos · acerto de primeira +2 XP · 7+ acertos +1 💎 · errar só tropeça, sem perder nada</p>
   ${history}</section>`;
 }
 
 // ---------- ações ----------
 function bind(){
+  const wok=document.getElementById("welcomeOk");
+  if(wok)wok.onclick=()=>{localStorage.setItem("gabriel-bemvindo","1");render();
+    document.querySelector(".mission")?.scrollIntoView({behavior:"smooth",block:"center"})};
   app.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>goTab(b.dataset.goto));
   app.querySelectorAll("[data-phase]").forEach(b=>b.onclick=()=>{
     state.phase=+b.dataset.phase;state.tab="fase";state.msg="";state.pinOk=false;render();window.scrollTo(0,0)});
@@ -490,21 +545,22 @@ function saveErrorText(e){
   console.error("Erro ao salvar:",e);
   const code=String(e?.code||e?.statusCode||""),msg=String(e?.message||e||"");
   if(code==="42501"||/permission denied/i.test(msg))
-    return "Não consegui salvar: o banco recusou por permissão. Avise o Pedro para rodar a correção de permissões no Supabase.";
+    return "Não consegui salvar a foto. Avise o Pedro, por favor — é um ajuste no site, não é culpa de vocês.";
   if(code==="23505"||/duplicate|unique/i.test(msg))
-    return "Esta tarefa já estava concluída. Feche e abra a aba para ver o progresso atualizado.";
+    return "Esta tarefa já estava pronta. Feche esta janelinha e veja no mapa.";
   if(/jwt|token|session/i.test(msg))
-    return "A sessão venceu. Saia e entre de novo com o login dos pais, depois tente outra vez.";
+    return "O login venceu. Saia e entre de novo com o e-mail e a senha dos pais.";
   if(/payload|too large|exceeded/i.test(msg))
-    return "A foto ficou grande demais para enviar. Tire outra foto e tente de novo.";
+    return "A foto ficou muito grande. Tire outra foto e tente de novo.";
   if(/row-level security|unauthorized|403/i.test(msg))
-    return "Não consegui salvar: acesso recusado para esta conta. Confira se entrou com o login dos pais.";
-  return "Não consegui salvar a foto ("+(msg||"erro desconhecido")+"). Tente de novo; se repetir, mande um print desta mensagem.";
+    return "Não consegui salvar. Confira se entrou com o login dos pais e tente de novo.";
+  return "Não consegui salvar a foto. Tente de novo; se repetir, tire um print desta tela e mande para o Pedro.";
 }
 async function confirmSheet(btn){
   const s=state.sheet;if(!s||!s.file)return;
   const who=document.getElementById("sheetWho").value;
-  btn.disabled=true;btn.textContent="Salvando…";
+  btn.disabled=true;btn.textContent="Salvando a foto… não feche ⏳";
+  const cancel=document.getElementById("sheetCancel");if(cancel)cancel.disabled=true;
   try{
     if(DEMO){
       if(s.mode==="replace"){
@@ -531,10 +587,11 @@ async function confirmSheet(btn){
     const wasReplace=s.mode==="replace",phase=s.phase;
     state.sheet=null;
     state.msg=wasReplace?"Foto trocada! 📸":
-      phaseDone(phase)===3?"Fase completa! Jogo liberado na aba Jogo 🏃":"Tarefa concluída! ⭐ +10 XP";
+      phaseDone(phase)===3?"🎉 Fase completa! +1 💎 O jogo liberou: toque em Jogar agora!":"⭐ Tarefa concluída! +10 XP. Muito bem!";
     render();
   }catch(e){
-    btn.disabled=false;btn.textContent=s.mode==="replace"?"Salvar nova foto":"Concluir com esta foto ⭐";
+    btn.disabled=false;btn.textContent=s.mode==="replace"?"Salvar nova foto":"⭐ Concluir com esta foto";
+    const cancel=document.getElementById("sheetCancel");if(cancel)cancel.disabled=false;
     document.getElementById("sheetErr").textContent=saveErrorText(e);
   }
 }
