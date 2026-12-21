@@ -66,6 +66,14 @@ assert(app.includes("arco de chegada")&&app.includes("hopPlayer")&&app.includes(
 assert(app.includes("partyPlayer")&&app.includes("Suas corridas"));
 assert(app.includes("/3</strong>"),"estado trancado com progresso");
 
+// jogo runner: trilhos, deslizar, moedas, nitidez, letra só no topo
+assert(app.includes("LANE_X=[-2.25,0,2.25]")&&app.includes("swipeX"),"3 trilhos + deslizar");
+assert(app.includes("game.coins")&&app.includes("moedas douradas"),"moedas no caminho");
+assert(app.includes("setPixelRatio")&&app.includes("devicePixelRatio"),"nitidez com teto");
+assert(app.includes("letra só no topo"),"letra sem duplicar na lateral");
+assert(app.includes("Pise no <span"),"prompt claro da letra");
+assert(css.includes(".gamebar")&&css.includes("touch-action:none"),"barra de progresso + toque");
+
 // trajetória: certificado e contadores de escorregões
 assert(app.includes("Certificado da Aventura")&&app.includes("reparados"));
 
