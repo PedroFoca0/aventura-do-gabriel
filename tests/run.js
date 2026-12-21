@@ -26,7 +26,7 @@ assert(app.includes("game.xp+=2"),"+2 XP acerto de primeira");
 assert(app.includes("game.score>=7"),"diamante com 7+");
 assert(app.includes("phaseDone(p.n)===3"),"jogo só após 3 tarefas");
 assert(app.includes('capture="environment"'),"foto pela câmera");
-assert(app.includes("ArrowLeft")&&app.includes('"a"')&&app.includes('"1","2","3"'),"teclado físico");
+assert(app.includes("ArrowLeft")&&app.includes("ArrowRight")&&app.includes('"1","2","3"'),"teclado físico");
 assert(app.includes("createSignedUrl"),"foto por URL assinada");
 assert(app.includes("Gabriel está aqui!"),"marcador da fase atual");
 assert(app.includes("Férias com o Gabriel"),"trajetória");
@@ -61,18 +61,20 @@ assert(app.includes("Observação"),"observação do escorregão");
 assert(app.includes("Confirme o PIN")&&app.includes("gabriel-pin-lock"));
 assert(app.includes("state.pinOk=false"),"trava fecha ao sair");
 
-// jogo: arco, pulo, tropeço, festa, histórico, trancado X/3
-assert(app.includes("arco de chegada")&&app.includes("hopPlayer")&&app.includes("tripPlayer"));
-assert(app.includes("partyPlayer")&&app.includes("Suas corridas"));
+// jogo: histórico, trancado X/3
+assert(app.includes("Suas corridas"));
 assert(app.includes("/3</strong>"),"estado trancado com progresso");
 
-// jogo runner: trilhos, deslizar, moedas, nitidez, letra só no topo
-assert(app.includes("LANE_X=[-2.25,0,2.25]")&&app.includes("swipeX"),"3 trilhos + deslizar");
-assert(app.includes("game.coins")&&app.includes("moedas douradas"),"moedas no caminho");
-assert(app.includes("setPixelRatio")&&app.includes("devicePixelRatio"),"nitidez com teto");
-assert(app.includes("letra só no topo"),"letra sem duplicar na lateral");
-assert(app.includes("Pise no <span"),"prompt claro da letra");
-assert(css.includes(".gamebar")&&css.includes("touch-action:none"),"barra de progresso + toque");
+// jogo lateral estilo dinossauro: pula com a letra certa, biomas mudam ao avançar
+assert(app.includes("pula com a letra certa")&&app.includes("pule com o <span"),"pula clicando na letra certa");
+assert(app.includes("GAME_BIOME_STEPS=[0,0,1,1,2,2,3,3,4,5]"),"bioma muda conforme avança");
+for(const b of ["cacto","tronco","creeper","pedra","neve","bau"])
+  assert(app.includes(`obstacle:"${b}"`),"obstáculo do bioma "+b);
+assert(app.includes("drawGabriel")&&app.includes("drawObstacle")&&app.includes("gameCanvas"),"canvas 2D lateral");
+assert(app.includes("game.coins")&&app.includes("drawCoin"),"moeda sobre o obstáculo");
+assert(app.includes("devicePixelRatio"),"nitidez com teto");
+assert(!app.includes("THREE")&&!html.includes("three"),"sem 3D");
+assert(css.includes(".gamebar")&&css.includes("#gameCanvas"),"barra de progresso + canvas");
 
 // trajetória: certificado e contadores de escorregões
 assert(app.includes("Certificado da Aventura")&&app.includes("reparados"));

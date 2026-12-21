@@ -383,8 +383,8 @@ function viewParents(){
   <p>${done>=goal?"✅ Presente garantido! Vocês decidem quando entregar.":`Faltam ${goal-done} tarefas para garantir o presente (${done}/${goal}).`}</p>
   <h3>📖 Como funciona</h3>
   <p>Horário tranquilo, um adulto lê em voz alta, folha por 10–15 minutos, foto juntos vale +10 XP e três tarefas valem 1 diamante. Sem nota, sem comparação e sem pressa; pular um dia não estraga nada. Não promete leitura em 30 dias nem substitui a escola. As fotos ficam só neste app, com login dos pais. Cuidado com a tesoura na Fase 13 (sem ponta, adulto ao lado).</p>
-  <h3>🏃 Jogo 3D — Corrida das Letras</h3>
-  <p>Libera após as 3 tarefas do dia com foto, 1 rodada por dia completo. Computador: setas ou A/D trocam de fileira, espaço/Enter pisa, 1/2/3 pisam direto. Celular: tocar na tecla gigante. Acerto de primeira +2 XP, 7+ acertos +1 diamante, errar só tropeça. O jogo não conta para o presente.</p>
+  <h3>🏃 Corrida das Letras — pula com a letra certa</h3>
+  <p>Libera após as 3 tarefas do dia com foto, 1 rodada por dia completo. O Gabriel corre de lado, igual ao joguinho do dinossauro sem internet: quando o obstáculo vem, ele só pula clicando na letra certa. Conforme avança, o bioma muda. Celular: tocar no botão da letra. Computador: tecla da letra, 1/2/3, ou setas para escolher e espaço/Enter para pular. Acerto de primeira +2 XP, 7+ acertos +1 diamante, errar só tropeça. O jogo não conta para o presente.</p>
   <h3>📊 Resumo</h3>
   <div class="hud" style="justify-content:flex-start">
     <span class="pill">📅 ${daysDone()}/30 dias</span><span class="pill">⭐ ${done}/90 tarefas</span>
@@ -403,24 +403,25 @@ function viewGame(){
   const unlocked=unlockedPhases(),next=unlocked[0],cur=currentPhase();
   const history=state.plays.length?`<h3>🏁 Suas corridas</h3><ul class="plain">${state.plays.map(p=>
     `<li>Fase ${p.phase}: <strong>${p.score}/10</strong> · +${p.xp_earned} XP${p.diamond_earned?" · +1 💎":""} · ${fmtDate(p.created_at)}</li>`).join("")}</ul>`:"";
-  if(!next)return `<section class="card pop"><h2>🏃 Corrida das Letras 3D</h2>
+  if(!next)return `<section class="card pop"><h2>🏃 Corrida das Letras</h2>
     <div class="lockedgame"><div class="big">🔒🏃</div>
     <p>O jogo libera depois de completar as <strong>3 tarefas do dia com foto</strong>. Uma rodada curtinha por dia completo.</p>
     <div class="segs" style="max-width:340px;margin:12px auto">${[0,1,2].map(i=>`<i class="${phaseDone(cur)>i?"on":""}"></i>`).join("")}</div>
     <p><strong>Progresso da Fase ${cur} (${esc(PHASES[cur-1].title)}): ${phaseDone(cur)}/3</strong></p>
     <button data-phase="${cur}">▶ Ir para a missão de hoje</button></div>${history}</section>`;
-  return `<section class="card pop"><h2>🏃 Corrida das Letras 3D — Fase ${next.n}: ${esc(next.title)}</h2>
-  <p class="center">O Gabriel corre sem parar nos 3 trilhos! <strong>Deslize para o lado</strong> para trocar de trilho,
-  <strong>deslize para cima ou toque</strong> na tecla pedida para pisar. No computador: <strong>setas ou A/D</strong> trocam de trilho,
-  <strong>espaço/Enter</strong> pisa, <strong>1/2/3</strong> pisam direto. Colete as <strong>moedas 🪙</strong> no caminho!</p>
+  return `<section class="card pop"><h2>🏃 Corrida das Letras — Fase ${next.n}: ${esc(next.title)}</h2>
+  <p class="center">O Gabriel corre de lado, igual ao joguinho do dinossauro sem internet!
+  Quando o obstáculo vem, <strong>clique na letra certa para ele pular</strong>.
+  Conforme ele avança, o <strong>bioma muda</strong>: planície, floresta, caverna, rio, montanha e castelo.
+  No computador: <strong>tecla da letra</strong>, <strong>1/2/3</strong>, ou <strong>setas</strong> para escolher e <strong>espaço/Enter</strong> para pular.</p>
   <div class="prompt" id="gamePrompt">Pronto para correr?</div>
   <div class="gamebar"><i id="gameBarFill"></i></div>
-  <p class="scorehud" id="gameScore">Tecla 1 de 10 · Acertos de primeira: 0 · +0 XP · 🪙 0</p>
+  <p class="scorehud" id="gameScore">Pulo 1 de 10 · Acertos de primeira: 0 · +0 XP · 🪙 0</p>
   <p class="dots10" id="gameDots">${"○".repeat(10)}</p>
-  <div id="game3d"></div>
+  <div id="gameStage"><canvas id="gameCanvas" width="960" height="420" aria-label="Gabriel correndo de lado; clique na letra certa para pular o obstáculo"></canvas></div>
   <div class="keys" id="gameKeys"></div>
   <p class="center"><button id="startGame" class="gold" style="font-size:20px;padding:14px 26px">▶ Começar a corrida</button></p>
-  <p class="muted center">10 teclas · acerto de primeira +2 XP · 7+ acertos +1 💎 · errar só tropeça, sem perder nada</p>
+  <p class="muted center">10 pulos · acerto de primeira +2 XP · 7+ acertos +1 💎 · errar só tropeça, sem perder nada</p>
   ${history}</section>`;
 }
 
@@ -589,346 +590,334 @@ async function undoSlip(id){
   }catch(e){alert("Não consegui apagar o registro.")}
 }
 
-// ---------- jogo 3D ----------
-let game=null,three=null;
-const LANE_X=[-2.25,0,2.25];
-const LANE_COLORS=["#ffb3c1","#ffe08a","#a5ddf5"];
-const LANE_DARK=[0xd96a82,0xd9a441,0x4f9fc4];
+// ---------- jogo: pula com a letra certa (pegada dinossauro sem internet) ----------
+let game=null;
+const GAME_BIOMES=[
+  {name:"Planície das Vogais",icon:"🌱",sky:"#8fd8f2",sky2:"#cdeffd",far:"#7ec850",ground:"#58b368",ground2:"#3f9e4d",dirt:"#9a6b40",obstacle:"cacto",obName:"cacto de blocos"},
+  {name:"Floresta das Letras",icon:"🌲",sky:"#a5e8c8",sky2:"#e2f7d9",far:"#2f7a33",ground:"#3f9e4d",ground2:"#2f7a33",dirt:"#7a5230",obstacle:"tronco",obName:"tronco"},
+  {name:"Caverna das Sílabas",icon:"⛏️",sky:"#241a38",sky2:"#3a2a55",far:"#171126",ground:"#6b6f7a",ground2:"#4c4f59",dirt:"#33363f",obstacle:"creeper",obName:"bloco creeper"},
+  {name:"Rio das Palavras",icon:"🏖️",sky:"#8fd8f2",sky2:"#d8f6ff",far:"#17b6cf",ground:"#f2d492",ground2:"#e3bd72",dirt:"#17b6cf",obstacle:"pedra",obName:"pedra do rio"},
+  {name:"Montanha das Palavras",icon:"🏔️",sky:"#cfe9ff",sky2:"#ffffff",far:"#9db8d2",ground:"#ffffff",ground2:"#dcecf7",dirt:"#8aa3b8",obstacle:"neve",obName:"bloco de neve"},
+  {name:"Castelo da Celebração",icon:"🏰",sky:"#ffb36b",sky2:"#ffe3ae",far:"#7b4a8f",ground:"#8a6bb8",ground2:"#6d4f9e",dirt:"#4c3570",obstacle:"bau",obName:"baú do castelo"}
+];
+const GAME_BIOME_STEPS=[0,0,1,1,2,2,3,3,4,5]; // bioma muda conforme avança na rodada
 function bindGame(){
   const start=document.getElementById("startGame");if(!start)return;
   const phase=unlockedPhases()[0];if(!phase)return;
   const pool=[...new Set((phase.focus+" A E I O U B M P T L S C G").split(/\s+/).filter(x=>/^[A-Z0-9]{1,2}$/.test(x)))];
-  game={phase:phase.n,pool,step:0,score:0,xp:0,lane:1,tried:false,options:[],target:"",
-    running:false,locked:false,saved:false,results:[],coins:0};
-  init3D();
+  game={phase:phase.n,pool,step:0,score:0,xp:0,coins:0,sel:1,tried:false,options:[],target:"",
+    running:false,locked:false,saved:false,results:[],obsX:1100,jumpT:-1,tripT:-1,partyT:-1,
+    scroll:0,lastTs:0,raf:0,coinTaken:false,biome:0};
+  initGameCanvas();
   start.onclick=()=>{start.disabled=true;start.textContent="Correndo… 🏃";game.running=true;nextStep()};
   document.onkeydown=ev=>{
     if(state.tab!=="jogo"||!game?.running||game.locked)return;
     const k=ev.key.toLowerCase();
-    if(ev.key==="ArrowLeft"||k==="a"){ev.preventDefault();moveLane(-1)}
-    else if(ev.key==="ArrowRight"||k==="d"){ev.preventDefault();moveLane(1)}
-    else if(ev.key===" "||ev.key==="Enter"){ev.preventDefault();stepOn(game.lane)}
-    else if(["1","2","3"].includes(ev.key)){game.lane=+ev.key-1;moveLane(0);stepOn(game.lane)}
+    if(ev.key==="ArrowLeft"||k==="a"&&game.options.every(o=>o.toLowerCase()!=="a")){ev.preventDefault();moveSel(-1)}
+    else if(ev.key==="ArrowRight"){ev.preventDefault();moveSel(1)}
+    else if(ev.key===" "||ev.key==="Enter"||ev.key==="ArrowUp"){ev.preventDefault();jumpWith(game.sel)}
+    else if(["1","2","3"].includes(ev.key)){game.sel=+ev.key-1;moveSel(0);jumpWith(game.sel)}
+    else{
+      const i=game.options.findIndex(o=>o.toLowerCase()===k);
+      if(i>=0){game.sel=i;moveSel(0);jumpWith(i)}
+    }
   };
 }
 function gameHud(){
   const sc=document.getElementById("gameScore"),dt=document.getElementById("gameDots"),
     bar=document.getElementById("gameBarFill");
-  if(sc)sc.textContent=`Tecla ${Math.min(game.step+1,10)} de 10 · Acertos de primeira: ${game.score} · +${game.xp} XP · 🪙 ${game.coins}`;
+  if(sc)sc.textContent=`Pulo ${Math.min(game.step+1,10)} de 10 · Acertos de primeira: ${game.score} · +${game.xp} XP · 🪙 ${game.coins}`;
   if(dt)dt.textContent=game.results.map(r=>r?"⭐":"○").join("")+"○".repeat(Math.max(0,10-game.results.length));
   if(bar)bar.style.width=(game.results.length*10)+"%";
 }
 function nextStep(){
   if(game.step>=10)return finishGame();
-  game.tried=false;game.locked=false;
+  game.tried=false;game.locked=false;game.jumpT=-1;game.coinTaken=false;
+  game.biome=GAME_BIOME_STEPS[game.step];
+  game.obsX=1040;
   game.target=game.pool[Math.floor(Math.random()*game.pool.length)];
   const others=game.pool.filter(x=>x!==game.target).sort(()=>Math.random()-.5).slice(0,2);
   game.options=[game.target,...others].sort(()=>Math.random()-.5);
+  const b=GAME_BIOMES[game.biome];
   document.getElementById("gamePrompt").innerHTML=
-    `Pise no <span class="target">${esc(game.target)}</span>!`;
+    `${b.icon} ${esc(b.name)} — pule com o <span class="target">${esc(game.target)}</span>!`;
   const keys=document.getElementById("gameKeys");
-  keys.innerHTML=game.options.map((o,i)=>`<button data-key="${i}" class="lane${i}${i===game.lane?" sel":""}">${esc(o)}</button>`).join("");
-  keys.querySelectorAll("[data-key]").forEach(b=>b.onclick=()=>{game.lane=+b.dataset.key;moveLane(0);stepOn(game.lane)});
-  drawKeys3D();gameHud();
+  keys.innerHTML=game.options.map((o,i)=>`<button data-key="${i}" class="lane${i}${i===game.sel?" sel":""}">${esc(o)}</button>`).join("");
+  keys.querySelectorAll("[data-key]").forEach(btn=>btn.onclick=()=>{game.sel=+btn.dataset.key;moveSel(0);jumpWith(game.sel)});
+  gameHud();
 }
-function moveLane(d){
-  game.lane=Math.max(0,Math.min(2,game.lane+d));positionPlayer();
-  document.querySelectorAll("#gameKeys [data-key]").forEach((b,i)=>b.classList.toggle("sel",i===game.lane));
+function moveSel(d){
+  game.sel=Math.max(0,Math.min(2,game.sel+d));
+  document.querySelectorAll("#gameKeys [data-key]").forEach((b,i)=>b.classList.toggle("sel",i===game.sel));
 }
-function stepOn(lane){
+function jumpWith(i){
   if(!game.running||game.locked)return;
   const prompt=document.getElementById("gamePrompt");
-  const btn=document.querySelector(`#gameKeys [data-key="${lane}"]`);
-  positionPlayer();
-  if(game.options[lane]===game.target){
-    game.locked=true;
+  const btn=document.querySelector(`#gameKeys [data-key="${i}"]`);
+  if(game.options[i]===game.target){
+    game.locked=true;game.jumpT=0;
+    // sincroniza: o obstáculo passa por baixo durante o pulo, clicando cedo ou tarde
+    game.jumpSpeed=Math.max(260,(game.obsX-(PLAYER_X-170))/0.95);
     const first=!game.tried;
     if(first){game.score++;game.xp+=2}
     game.results.push(first);
-    prompt.innerHTML=first?`Isso! Acerto de primeira! 🎉 <span class="target">+2 XP</span>`:"Isso! Você conseguiu! 🎉";
+    prompt.innerHTML=first?`Isso! Pulou com o <span class="target">${esc(game.target)}</span>! 🎉 +2 XP`:"Isso! Você conseguiu pular! 🎉";
     if(btn)btn.classList.add("good");
-    flashKey(lane,true);hopPlayer();burstParticles(lane);game.step++;gameHud();
-    setTimeout(()=>{if(game)nextStep()},850);
+    game.step++;gameHud();
+    setTimeout(()=>{if(game&&game.running)nextStep()},1050);
   }else{
-    game.tried=true;
-    prompt.innerHTML=`Ops, tropeçou! Pise no <span class="target">${esc(game.target)}</span> 🪨`;
+    game.tried=true;game.tripT=0;
+    game.obsX=Math.min(1040,game.obsX+180); // obstáculo recua um pouquinho: dá tempo de tentar de novo
+    prompt.innerHTML=`Ops, tropeçou! Pule com o <span class="target">${esc(game.target)}</span> 🪨`;
     if(btn){btn.classList.remove("bad");void btn.offsetWidth;btn.classList.add("bad")}
-    flashKey(lane,false);tripPlayer();
   }
 }
 async function finishGame(){
-  if(game.saved)return;game.saved=true;game.running=false;game.locked=true;
+  if(game.saved)return;game.saved=true;game.running=false;game.locked=true;game.partyT=0;
   const diamond=game.score>=7;
   document.getElementById("gamePrompt").textContent=
     `Corrida terminada: ${game.score}/10 · +${game.xp} XP${diamond?" · +1 💎":""} 🎉`;
   document.getElementById("gameKeys").innerHTML="";
-  gameHud();partyPlayer();confetti();burstParticles(1,true);
+  gameHud();confetti();
   try{
     if(DEMO){state.plays.push({id:Date.now(),phase:game.phase,score:game.score,xp_earned:game.xp,
       diamond_earned:diamond,created_at:new Date().toISOString()});demoSave()}
     else{const {error}=await sb.from("game_plays").insert({phase:game.phase,score:game.score,
       xp_earned:game.xp,diamond_earned:diamond});if(error)throw error;await loadAll()}
   }catch(e){/* rodada já jogada nesta fase: não duplica */}
-  setTimeout(()=>{state.msg="Rodada registrada! Volte na próxima fase para correr de novo.";render()},2400);
+  setTimeout(()=>{state.msg="Rodada registrada! Volte na próxima fase para correr de novo.";render()},2600);
 }
 function confetti(){
-  const el=document.getElementById("game3d");if(!el)return;
+  const el=document.getElementById("gameStage");if(!el)return;
   const colors=["#58b368","#ffb703","#7b2ff7","#17b6cf","#e4572e","#ffd166"];
   const box=document.createElement("div");box.className="confetti";
   box.innerHTML=Array.from({length:42},(_,i)=>
     `<i style="left:${(i*37)%100}%;background:${colors[i%6]};animation-delay:${(i%10)*0.09}s"></i>`).join("");
   el.appendChild(box);setTimeout(()=>box.remove(),3200);
 }
-function init3D(){
-  const el=document.getElementById("game3d");if(!el||!window.THREE)return;
-  const scene=new THREE.Scene();scene.background=new THREE.Color(0x8fd8f2);
-  scene.fog=new THREE.Fog(0x8fd8f2,30,58);
-  const camera=new THREE.PerspectiveCamera(58,1,.1,120);
-  const renderer=new THREE.WebGLRenderer({antialias:true});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
-  el.appendChild(renderer.domElement);
-  const fit=()=>{
-    const w=el.clientWidth||320,h=el.clientHeight||420,aspect=w/h;
-    renderer.setSize(w,h);camera.aspect=aspect;
-    // celular em pé: câmera mais longe e aberta, Gabriel inteiro e teclas sem corte
-    if(aspect<0.85){camera.fov=70;camera.position.set(0,7.6,13.6)}
-    else if(aspect<1.25){camera.fov=62;camera.position.set(0,6.9,12.2)}
-    else{camera.fov=54;camera.position.set(0,6.1,11.4)}
-    camera.lookAt(0,1.15,-4.5);camera.updateProjectionMatrix();if(three)three.baseFov=camera.fov;
+// ---------- desenho 2D lateral, leve e nítido ----------
+const GW=960,GH=420,GROUND_Y=336,PLAYER_X=170;
+function initGameCanvas(){
+  const cv=document.getElementById("gameCanvas");if(!cv)return;
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  cv.width=GW*dpr;cv.height=GH*dpr;
+  const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
+  game.ctx=ctx;game.lastTs=performance.now();
+  const loop=ts=>{
+    if(!document.body.contains(cv))return;
+    const dt=Math.min(.05,(ts-game.lastTs)/1000);game.lastTs=ts;
+    updateGame(dt,ts);drawGame(ts);
+    game.raf=requestAnimationFrame(loop);
   };
-  fit();
-  scene.add(new THREE.AmbientLight(0xffffff,1.0));
-  const sunLight=new THREE.DirectionalLight(0xffffff,.8);sunLight.position.set(6,12,6);scene.add(sunLight);
-  const mat=color=>new THREE.MeshLambertMaterial({color});
-  const movers=[]; // objetos do cenário que correm para trás e reciclam
-  const block=(parent,w,h,d,color,x,y,z,mover)=>{
-    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));
-    m.position.set(x,y,z);parent.add(m);
-    if(mover)movers.push({obj:m,span:mover});
-    return m};
-  // chão lateral fixo (grama escura) + pista de blocos em movimento
-  const ground=new THREE.Mesh(new THREE.BoxGeometry(60,.4,90),mat(0x4e8f3a));
-  ground.position.set(0,-.55,-22);scene.add(ground);
-  const ROWS=24,ROW=2.2,SPAN=ROWS*ROW;
-  for(let r=0;r<ROWS;r++){
-    const z=7-r*ROW;
-    for(let x=-1;x<=1;x++)
-      block(scene,2.14,.5,2.14,(x+r)%2?0x63b04b:0x74c257,x*2.25,-.25,z,SPAN);
-    block(scene,1.6,.5,2.14,0x9a6b40,-4.35,-.25,z,SPAN);
-    block(scene,1.6,.5,2.14,0x9a6b40,4.35,-.25,z,SPAN);
+  game.raf=requestAnimationFrame(loop);
+}
+function updateGame(dt,ts){
+  const speed=game.running?150+game.step*14:70; // velocidade sobe aos poucos
+  game.scroll=(game.scroll+speed*dt)%960;
+  if(game.jumpT>=0)game.jumpT+=dt/0.95;
+  if(game.tripT>=0){game.tripT+=dt/0.55;if(game.tripT>1)game.tripT=-1}
+  if(game.partyT>=0)game.partyT+=dt/1.8;
+  if(!game.running||game.locked&&game.jumpT<0)return;
+  if(game.jumpT>=0&&game.jumpT<1){
+    // durante o pulo o obstáculo passa por baixo do Gabriel
+    game.obsX-=(game.jumpSpeed||speed*2.1)*dt;
+    if(!game.coinTaken&&game.obsX<PLAYER_X+40){game.coinTaken=true;game.coins++;gameHud()}
+  }else if(game.running&&!game.locked){
+    game.obsX-=speed*dt;
+    if(game.obsX<PLAYER_X+34){ // chegou sem pular: tropeça leve e o obstáculo volta um pouco
+      game.tried=true;game.tripT=0;game.obsX=PLAYER_X+430;
+      const prompt=document.getElementById("gamePrompt");
+      if(prompt)prompt.innerHTML=`Ops, tropeçou! Pule com o <span class="target">${esc(game.target)}</span> 🪨`;
+    }
   }
-  // árvores variadas, flores, tochas, baú e diamante nas laterais
-  const tree=(x,z,s)=>{
-    const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);
-    block(g,.55,2.1,.55,0x7a5230,0,1.05,0);
-    block(g,2.1,1.7,2.1,0x2f7a33,0,2.9,0);
-    block(g,1.5,1.1,1.5,0x3f9e4d,0,4.1,0);
-    block(g,.5,.5,.5,0xe4572e,.8,2.5,.9);block(g,.5,.5,.5,0xffb703,-.8,3.3,.9);
-    movers.push({obj:g,span:SPAN});return g};
-  const deco=(x,z,kind)=>{
-    const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
-    if(kind==="flor"){block(g,.14,.7,.14,0x2f7a33,0,.35,0);block(g,.55,.55,.55,0xff5d8f,0,.95,0)}
-    else if(kind==="tocha"){block(g,.22,1.1,.22,0x7a5230,0,.55,0);block(g,.42,.42,.42,0xffb703,0,1.3,0)}
-    else if(kind==="bau"){block(g,1,.75,1,0xb07a3f,0,.38,0);block(g,1.05,.3,1.05,0x8a5a2b,0,.9,0);block(g,.3,.35,.12,0xffd166,0,.75,.55)}
-    else{const d=block(g,.65,.65,.65,0x5ee7f2,0,1,0);d.rotation.set(.6,.6,0);g.userData.spin=d}
-    movers.push({obj:g,span:SPAN});return g};
-  const kinds=["flor","tocha","bau","diamante"];
-  for(let i=0;i<12;i++){
-    const z=4-i*4.4,side=i%2?1:-1;
-    tree(side*(6.6+(i%3)*.9),z,.9+(i%3)*.22);
-    deco(-side*5.6,z-2.2,kinds[i%4]);
+}
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function blockRect(ctx,x,y,w,h,color,line){
+  ctx.fillStyle=color;ctx.fillRect(x,y,w,h);
+  if(line){ctx.strokeStyle=line;ctx.lineWidth=3;ctx.strokeRect(x+1.5,y+1.5,w-3,h-3)}
+}
+function drawGame(ts){
+  const ctx=game.ctx;if(!ctx)return;
+  const b=GAME_BIOMES[game.biome];
+  const grad=ctx.createLinearGradient(0,0,0,GH);
+  grad.addColorStop(0,b.sky);grad.addColorStop(1,b.sky2);
+  ctx.fillStyle=grad;ctx.fillRect(0,0,GW,GH);
+  drawScenery(ctx,b,ts);
+  drawGround(ctx,b);
+  drawCoin(ctx,ts);
+  drawObstacle(ctx,b,ts);
+  drawGabriel(ctx,ts);
+  // placa do bioma
+  ctx.font="800 25px 'Baloo 2',system-ui,sans-serif";
+  const label=`${b.icon} ${b.name}`;
+  const w=ctx.measureText(label).width+34;
+  ctx.fillStyle="#ffffffdd";rr(ctx,18,16,w,42,12);ctx.fill();
+  ctx.strokeStyle="#33241a";ctx.lineWidth=3;ctx.stroke();
+  ctx.fillStyle="#33241a";ctx.textBaseline="middle";ctx.fillText(label,35,38);
+}
+function drawScenery(ctx,b,ts){
+  const off=game.scroll;
+  if(game.biome===2){ // caverna: teto de pedra, estalactites e tochas
+    ctx.fillStyle=b.far;ctx.fillRect(0,0,GW,64);
+    for(let i=0;i<14;i++){
+      const x=((i*137-off*.55)%(GW+160)+GW+160)%(GW+160)-80;
+      ctx.fillStyle="#4c4f59";ctx.beginPath();
+      ctx.moveTo(x,60);ctx.lineTo(x+26,60);ctx.lineTo(x+13,60+44+(i%3)*18);ctx.fill();
+    }
+    for(let i=0;i<5;i++){
+      const x=((i*260-off*.8)%(GW+240)+GW+240)%(GW+240)-120;
+      blockRect(ctx,x,232,10,44,"#7a5230");
+      const flick=3+Math.sin(ts/90+i)*2;
+      ctx.fillStyle="#ffb703";ctx.beginPath();ctx.arc(x+5,224,13+flick,0,7);ctx.fill();
+      ctx.fillStyle="#fff3b0";ctx.beginPath();ctx.arc(x+5,224,6,0,7);ctx.fill();
+    }
+    return;
   }
-  // nuvens em bloco e sol quadrado
-  const clouds=[];
-  for(const [x,y,z] of [[-6,9.5,-14],[5.5,10.5,-22],[0,11,-8],[-3.5,10,-30],[7,9,-34]]){
-    const g=new THREE.Group();g.position.set(x,y,z);scene.add(g);
-    block(g,4.6,.75,2.1,0xffffff,0,0,0);block(g,2.6,.75,2.1,0xffffff,-.7,.7,0);
-    block(g,1.8,.75,2.1,0xf2f8ff,1.4,.7,0);clouds.push(g)}
-  block(scene,2.7,2.7,.6,0xffc93c,8.6,9.6,-36);
-  block(scene,3.3,3.3,.3,0xffe08a,8.6,9.6,-36.4);
-  // arco de chegada colorido (vem vindo e recicla longe)
-  const arch=new THREE.Group();arch.position.set(0,0,-34);scene.add(arch);
+  // sol quadrado e nuvens em bloco
+  blockRect(ctx,842,34,58,58,"#ffc93c","#e0a100");
+  ctx.fillStyle="#ffffff";
   for(let i=0;i<5;i++){
-    block(arch,1,1,1,i%2?0xffd166:0x7b2ff7,-4.6,.5+i,0);
-    block(arch,1,1,1,i%2?0x7b2ff7:0xffd166,4.6,.5+i,0)}
-  for(let i=0;i<10;i++)
-    block(arch,1,1,1,[0xe4572e,0xffb703,0x58b368,0x17b6cf,0x7b2ff7][i%5],-4.5+i,5.5,0);
-  movers.push({obj:arch,span:SPAN,slow:.92});
-  // Gabriel em blocos, de costas, menor e centralizado na pista
-  const player=new THREE.Group();
-  const part=(parent,w,h,d,color,x,y,z)=>{
-    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));
-    m.position.set(x,y,z);parent.add(m);return m};
-  const legL=new THREE.Group();legL.position.set(-.23,.88,0);player.add(legL);
-  part(legL,.34,.82,.4,0x1d3557,0,-.41,0);part(legL,.36,.18,.58,0xe4572e,0,-.8,-.06);
-  const legR=new THREE.Group();legR.position.set(.23,.88,0);player.add(legR);
-  part(legR,.34,.82,.4,0x1d3557,0,-.41,0);part(legR,.36,.18,.58,0xe4572e,0,-.8,-.06);
-  part(player,.95,1.05,.52,0x17b6cf,0,1.4,0);
-  part(player,.97,.22,.54,0x0e7d94,0,.95,0);
-  const armL=new THREE.Group();armL.position.set(-.63,1.85,0);player.add(armL);
-  part(armL,.3,.92,.36,0x1299b0,0,-.42,0);part(armL,.3,.24,.36,0xf2c48d,0,-.95,0);
-  const armR=new THREE.Group();armR.position.set(.63,1.85,0);player.add(armR);
-  part(armR,.3,.92,.36,0x1299b0,0,-.42,0);part(armR,.3,.24,.36,0xf2c48d,0,-.95,0);
-  part(player,.82,.82,.82,0xf2c48d,0,2.34,0);
-  part(player,.88,.32,.88,0x4a3220,0,2.84,0);
-  part(player,.88,.62,.2,0x4a3220,0,2.55,.36);
-  player.scale.setScalar(.88);player.position.set(0,0,2.6);scene.add(player);
-  // placa brilhante sob a fileira atual
-  const plate=new THREE.Mesh(new THREE.BoxGeometry(2.45,.14,2.45),
-    new THREE.MeshLambertMaterial({color:0xffd166,emissive:0xa87400}));
-  plate.position.set(0,.07,-2.7);scene.add(plate);
-  // moedas douradas nos trilhos para coletar correndo (visual, sem mudar XP)
-  const coins=[];
-  for(let i=0;i<26;i++){
-    const lane=i%3;
-    const m=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.12,20),
-      new THREE.MeshLambertMaterial({color:0xffc93c,emissive:0x8a5a00}));
-    m.rotation.x=Math.PI/2;
-    m.position.set(LANE_X[lane],1.05,-6-Math.floor(i/3)*5.2-(lane*1.4));
-    scene.add(m);coins.push({m,lane,taken:false});
+    const x=((i*300-off*.35)%(GW+320)+GW+320)%(GW+320)-180,y=42+(i%3)*34;
+    ctx.fillRect(x,y,128,30);ctx.fillRect(x+24,y-20,71,24);ctx.fillRect(x+52,y+24,58,18);
   }
-  // partículas de festa (pool reutilizável)
-  const particles=[];
-  for(let i=0;i<70;i++){
-    const m=new THREE.Mesh(new THREE.BoxGeometry(.16,.16,.16),
-      mat([0x58b368,0xffb703,0x7b2ff7,0x17b6cf,0xe4572e,0xffd166][i%6]));
-    m.visible=false;scene.add(m);
-    particles.push({m,vx:0,vy:0,vz:0,life:0})}
-  three={scene,camera,renderer,player,legL,legR,armL,armR,plate,particles,coins,baseFov:camera.fov,
-    keyMeshes:[],hopAt:0,tripAt:0,partyAt:0,laneX:0,fit};
-  positionPlayer();
-  // tocar/clicar direto na tecla 3D também pisa
-  const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();
-  let swipeX=null,swipeY=null;
-  renderer.domElement.addEventListener("pointerdown",ev=>{swipeX=ev.clientX;swipeY=ev.clientY});
-  renderer.domElement.addEventListener("pointerup",ev=>{
-    if(!game?.running||game.locked)return;
-    const dx=ev.clientX-(swipeX??ev.clientX),dy=ev.clientY-(swipeY??ev.clientY);
-    swipeX=swipeY=null;
-    // deslizar para o lado troca de trilho, igual runner de celular
-    if(Math.abs(dx)>36&&Math.abs(dx)>Math.abs(dy)){moveLane(dx>0?1:-1);return}
-    if(dy<-42){stepOn(game.lane);return} // deslizar para cima = pisar/pular na tecla
-    const r=renderer.domElement.getBoundingClientRect();
-    ptr.x=((ev.clientX-r.left)/r.width)*2-1;ptr.y=-((ev.clientY-r.top)/r.height)*2+1;
-    ray.setFromCamera(ptr,camera);
-    const hit=ray.intersectObjects(three.keyMeshes)[0];
-    if(hit){const lane=three.keyMeshes.indexOf(hit.object);game.lane=lane;moveLane(0);stepOn(lane)}
-  });
-  let last=performance.now();
-  (function animate(){
-    if(!document.body.contains(renderer.domElement))return;
-    requestAnimationFrame(animate);
-    const nowMs=performance.now(),dt=Math.min(.05,(nowMs-last)/1000);last=nowMs;
-    const now=Date.now(),t=nowMs/150;
-    const running=game&&game.running&&!game.locked;
-    const speed=game&&game.running?(running?5.2+game.step*.35:1.6):1.1;
-    for(const mv of movers){
-      mv.obj.position.z+=speed*dt*(mv.slow||1);
-      if(mv.obj.position.z>9)mv.obj.position.z-=mv.span;
-      if(mv.obj.userData.spin){mv.obj.userData.spin.rotation.y+=dt*3;
-        mv.obj.userData.spin.position.y=1+Math.sin(nowMs/300)*.18}
+  // fundo do bioma rolando devagar
+  for(let i=0;i<8;i++){
+    const x=((i*190-off*.6)%(GW+260)+GW+260)%(GW+260)-150;
+    if(game.biome===5){ // castelo ao fundo
+      ctx.fillStyle=b.far;
+      ctx.fillRect(x,150,110,186);ctx.fillRect(x-16,118,42,218);ctx.fillRect(x+84,118,42,218);
+      for(let k=0;k<4;k++)ctx.fillRect(x+4+k*28,128,18,24);
+      ctx.fillStyle="#ffd166";ctx.fillRect(x+42,196,26,38);ctx.fillRect(x-4,168,18,26);ctx.fillRect(x+96,168,18,26);
+      ctx.fillStyle="#e4572e";ctx.beginPath();ctx.moveTo(x+55,92);ctx.lineTo(x+55,128);ctx.lineTo(x+92,110);ctx.fill();
+    }else if(game.biome===4){ // montanhas com neve
+      ctx.fillStyle=b.far;ctx.beginPath();
+      ctx.moveTo(x-40,GROUND_Y);ctx.lineTo(x+70,120+(i%3)*26);ctx.lineTo(x+180,GROUND_Y);ctx.fill();
+      ctx.fillStyle="#ffffff";ctx.beginPath();
+      const top=120+(i%3)*26;
+      ctx.moveTo(x+42,top+44);ctx.lineTo(x+70,top);ctx.lineTo(x+98,top+44);
+      ctx.lineTo(x+84,top+34);ctx.lineTo(x+70,top+48);ctx.lineTo(x+56,top+34);ctx.fill();
+    }else if(game.biome===3){ // rio ao fundo com barquinho
+      ctx.fillStyle="#17b6cf";ctx.fillRect(0,272,GW,64);
+      ctx.fillStyle="#ffffff88";
+      for(let k=0;k<10;k++)ctx.fillRect(((k*170-off*1.2)%(GW+160)+GW+160)%(GW+160)-80,288+(k%3)*15,64,7);
+      ctx.fillStyle="#7a5230";ctx.fillRect(x,238,92,20);
+      ctx.fillStyle="#ffffff";ctx.beginPath();ctx.moveTo(x+46,238);ctx.lineTo(x+46,182);ctx.lineTo(x+86,238);ctx.fill();
+    }else{ // planície e floresta: colinas e árvores em bloco
+      ctx.fillStyle=b.far;ctx.beginPath();
+      ctx.ellipse(x+70,GROUND_Y+16,150,74,0,Math.PI,0);ctx.fill();
+      const s=game.biome===1?1.25:.9;
+      blockRect(ctx,x+58,GROUND_Y-86*s,18,86*s,"#7a5230");
+      blockRect(ctx,x+16,GROUND_Y-168*s,102*s,92*s,game.biome===1?"#2f7a33":"#3f9e4d","#256b2b");
+      blockRect(ctx,x+36,GROUND_Y-204*s,62*s,48*s,"#58b368","#256b2b");
+      if(game.biome===0){ctx.fillStyle="#ff5d8f";ctx.fillRect(x+30,GROUND_Y-130,14,14);ctx.fillRect(x+88,GROUND_Y-104,14,14)}
     }
-    clouds.forEach((c,i)=>{c.position.x+=dt*(.25+i*.05);if(c.position.x>13)c.position.x=-13});
-    const swing=running?Math.sin(t)*.75:Math.sin(t)*.16;
-    three.legL.rotation.x=swing;three.legR.rotation.x=-swing;
-    three.armL.rotation.x=-swing;three.armR.rotation.x=swing;
-    let y=Math.abs(Math.sin(t))*(running?.3:.1),rotX=running?.12:0,rotY=0;
-    const hop=(now-three.hopAt)/700;
-    if(hop>=0&&hop<1)y+=Math.sin(hop*Math.PI)*1.25;
-    const trip=(now-three.tripAt)/520;
-    if(trip>=0&&trip<1)rotX+=Math.sin(trip*Math.PI*2)*.3;
-    const party=(now-three.partyAt)/1700;
-    if(party>=0&&party<1){rotY=party*Math.PI*4;y+=Math.abs(Math.sin(party*Math.PI*4))*.75}
-    three.laneX+=(LANE_X[game?game.lane:1]-three.laneX)*Math.min(1,dt*10);
-    three.player.position.x=three.laneX;three.player.position.y=y;
-    three.player.rotation.x=rotX;three.player.rotation.y=rotY;
-    three.plate.position.x=three.laneX;
-    three.plate.material.emissiveIntensity=.65+Math.sin(nowMs/220)*.35;
-    for(const m of three.keyMeshes){
-      const u=m.userData,age=(now-u.bornAt)/380;
-      const pop=age<1?.55+.45*(1-Math.pow(1-age,3)):1;
-      let ky=.58*pop,shake=0;
-      const press=(now-u.pressAt)/600;
-      if(press>=0&&press<1)ky-=Math.sin(press*Math.PI)*.34;
-      const sh=(now-u.shakeAt)/450;
-      if(sh>=0&&sh<1)shake=Math.sin(sh*Math.PI*6)*.14*(1-sh);
-      m.scale.set(pop,pop,pop);m.position.y=ky;
-      m.position.x=LANE_X[u.lane]+shake+(u.lane===game?.lane?0:0);
-    }
-    // moedas vêm na direção do Gabriel; coletou ao passar no trilho dele
-    for(const c of three.coins){
-      c.m.position.z+=speed*dt;c.m.rotation.z+=dt*5;
-      c.m.position.y=1.05+Math.sin(nowMs/260+c.m.position.z)*.12;
-      if(!c.taken&&game?.running&&c.lane===game.lane&&Math.abs(c.m.position.z-2.6)<.8){
-        c.taken=true;c.m.visible=false;game.coins++;gameHud();
-      }
-      if(c.m.position.z>8){c.m.position.z-=46;c.taken=false;c.m.visible=true;
-        c.lane=Math.floor(Math.random()*3);c.m.position.x=LANE_X[c.lane]}
-    }
-    // sensação de velocidade: campo de visão abre um pouquinho correndo
-    const targetFov=(three.baseFov||58)+(running?4+game.step*.25:0);
-    if(Math.abs(camera.fov-targetFov)>.05){camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*4);camera.updateProjectionMatrix()}
-    for(const p of three.particles){
-      if(p.life<=0)continue;
-      p.life-=dt;p.vy-=9.5*dt;
-      p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;
-      p.m.rotation.x+=dt*7;p.m.rotation.y+=dt*9;
-      p.m.visible=p.life>0&&p.m.position.y>-.2;
-    }
-    renderer.render(scene,camera);
-  })();
-}
-window.addEventListener("resize",()=>{if(three?.fit&&document.getElementById("game3d"))three.fit()});
-function keyTexture(label,color){
-  const c=document.createElement("canvas");c.width=c.height=512;const x=c.getContext("2d");
-  x.fillStyle=color;x.fillRect(0,0,512,512);
-  x.fillStyle="#ffffff55";x.fillRect(28,28,456,120);
-  x.fillStyle="#00000010";
-  for(let i=0;i<4;i++)for(let j=0;j<4;j++)if((i+j)%2)x.fillRect(i*128,j*128,128,128);
-  x.strokeStyle="#33241a";x.lineWidth=30;x.strokeRect(16,16,480,480);
-  x.fillStyle="#33241a";x.textAlign="center";x.textBaseline="middle";
-  x.font=`900 ${label.length>1?250:330}px 'Baloo 2',system-ui,sans-serif`;
-  x.fillText(label,256,282);
-  const tex=new THREE.CanvasTexture(c);
-  tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
-  return tex;
-}
-function drawKeys3D(){
-  if(!three)return;
-  three.keyMeshes.forEach(m=>{three.scene.remove(m);
-    m.material.forEach(mt=>{mt.map?.dispose();mt.dispose()});m.geometry.dispose()});
-  three.keyMeshes=[];
-  game.options.forEach((label,i)=>{
-    const side=new THREE.MeshLambertMaterial({color:LANE_DARK[i]});
-    const top=new THREE.MeshLambertMaterial({map:keyTexture(label,LANE_COLORS[i])});
-    const mesh=new THREE.Mesh(new THREE.BoxGeometry(2.05,1.15,2.05),
-      [side,side,top,side,side,side]); // letra só no topo, sem duplicar na lateral
-    mesh.position.set(LANE_X[i],.58,-2.7);
-    mesh.userData={lane:i,bornAt:Date.now()+i*90,pressAt:0,shakeAt:0};
-    three.scene.add(mesh);three.keyMeshes.push(mesh);
-  });
-  positionPlayer();
-}
-function flashKey(lane,good){
-  const m=three?.keyMeshes[lane];if(!m)return;
-  m.material[2]=new THREE.MeshLambertMaterial(
-    {map:keyTexture(game.options[lane],good?"#9be15d":"#f2a0a0")});
-  if(good)m.userData.pressAt=Date.now();else m.userData.shakeAt=Date.now();
-}
-function burstParticles(lane,big){
-  if(!three)return;
-  let n=big?64:30;
-  for(const p of three.particles){
-    if(n<=0)break;if(p.life>0)continue;n--;
-    p.m.position.set(LANE_X[lane]+(Math.random()-.5)*1.4,1.5,-2.7+(Math.random()-.5)*1.2);
-    p.vx=(Math.random()-.5)*4.4;p.vy=3.4+Math.random()*3.6;p.vz=(Math.random()-.5)*3;
-    p.life=.8+Math.random()*.6;p.m.visible=true;
   }
 }
-function positionPlayer(){/* a fileira é seguida suavemente no loop de animação */}
-function hopPlayer(){if(three)three.hopAt=Date.now()}
-function tripPlayer(){if(three)three.tripAt=Date.now()}
-function partyPlayer(){if(three)three.partyAt=Date.now()}
+function drawGround(ctx,b){
+  const off=game.scroll%64;
+  for(let x=-64;x<GW+64;x+=64){
+    const gx=x-off;
+    blockRect(ctx,gx,GROUND_Y,64,26,b.ground);
+    blockRect(ctx,gx,GROUND_Y+26,64,GH-GROUND_Y-26,b.dirt);
+    ctx.fillStyle=b.ground2;ctx.fillRect(gx,GROUND_Y+20,64,7);
+    ctx.fillStyle="#00000018";
+    ctx.fillRect(gx+10,GROUND_Y+44,14,10);ctx.fillRect(gx+38,GROUND_Y+64,14,10);
+    ctx.strokeStyle="#00000022";ctx.lineWidth=2;
+    ctx.strokeRect(gx+1,GROUND_Y+1,62,GH-GROUND_Y-2);
+  }
+  ctx.fillStyle="#33241a";ctx.fillRect(0,GROUND_Y-3,GW,5);
+}
+function drawCoin(ctx,ts){
+  if(!game.running||game.coinTaken||game.step>=10)return;
+  const x=game.obsX+26,y=GROUND_Y-158+Math.sin(ts/240)*7;
+  ctx.fillStyle="#ffc93c";ctx.beginPath();ctx.arc(x,y,21,0,7);ctx.fill();
+  ctx.strokeStyle="#b97e06";ctx.lineWidth=5;ctx.stroke();
+  ctx.fillStyle="#fff3b0";ctx.beginPath();ctx.arc(x,y,11,0,7);ctx.fill();
+}
+function drawObstacle(ctx,b,ts){
+  const x=game.obsX,y=GROUND_Y;
+  if(x>GW+90||x<-120)return;
+  ctx.fillStyle="#00000028";ctx.beginPath();ctx.ellipse(x+30,y+7,42,9,0,0,7);ctx.fill();
+  if(b.obstacle==="cacto"){
+    blockRect(ctx,x+14,y-104,34,104,"#2f9e44","#1e6b2d");
+    blockRect(ctx,x-8,y-78,22,16,"#2f9e44","#1e6b2d");blockRect(ctx,x-8,y-104,16,42,"#2f9e44","#1e6b2d");
+    blockRect(ctx,x+48,y-64,22,16,"#2f9e44","#1e6b2d");blockRect(ctx,x+54,y-92,16,44,"#2f9e44","#1e6b2d");
+    ctx.fillStyle="#ff5d8f";ctx.fillRect(x+23,y-118,16,16);
+    ctx.fillStyle="#d9f7df";for(let i=0;i<5;i++)ctx.fillRect(x+22+(i%2)*14,y-88+i*17,5,5);
+  }else if(b.obstacle==="tronco"){
+    blockRect(ctx,x,y-76,64,76,"#8a5a2b","#5f3c18");
+    ctx.strokeStyle="#5f3c18";ctx.lineWidth=5;
+    ctx.beginPath();ctx.arc(x+32,y-38,20,0,7);ctx.stroke();
+    ctx.beginPath();ctx.arc(x+32,y-38,9,0,7);ctx.stroke();
+    blockRect(ctx,x-6,y-92,30,18,"#e4572e","#a63a1c");
+    ctx.fillStyle="#ffffff";ctx.fillRect(x+2,y-88,7,7);ctx.fillRect(x+14,y-84,6,6);
+  }else if(b.obstacle==="creeper"){
+    blockRect(ctx,x,y-96,62,96,"#43b04c","#256b2b");
+    ctx.fillStyle="#57c75f";
+    ctx.fillRect(x+6,y-88,16,16);ctx.fillRect(x+40,y-70,16,16);ctx.fillRect(x+8,y-34,14,14);
+    ctx.fillStyle="#173d1c";
+    ctx.fillRect(x+12,y-76,13,13);ctx.fillRect(x+37,y-76,13,13);
+    ctx.fillRect(x+25,y-58,12,18);ctx.fillRect(x+15,y-42,32,12);
+    ctx.fillRect(x+15,y-30,10,14);ctx.fillRect(x+37,y-30,10,14);
+  }else if(b.obstacle==="pedra"){
+    ctx.fillStyle="#8d99ae";ctx.beginPath();
+    ctx.moveTo(x-4,y);ctx.lineTo(x+8,y-58);ctx.lineTo(x+34,y-82);ctx.lineTo(x+62,y-52);ctx.lineTo(x+68,y);ctx.fill();
+    ctx.strokeStyle="#5c677d";ctx.lineWidth=4;ctx.stroke();
+    ctx.fillStyle="#c3cedd";ctx.beginPath();
+    ctx.moveTo(x+14,y-52);ctx.lineTo(x+34,y-76);ctx.lineTo(x+48,y-54);ctx.lineTo(x+30,y-40);ctx.fill();
+    ctx.fillStyle="#17b6cf";ctx.fillRect(x-10,y-8,88,8);
+  }else if(b.obstacle==="neve"){
+    blockRect(ctx,x,y-58,66,58,"#ffffff","#b8d4e8");
+    blockRect(ctx,x+10,y-104,46,48,"#ffffff","#b8d4e8");
+    ctx.fillStyle="#33241a";ctx.fillRect(x+22,y-88,7,7);ctx.fillRect(x+38,y-88,7,7);
+    ctx.fillStyle="#e4572e";ctx.beginPath();
+    ctx.moveTo(x+31,y-76);ctx.lineTo(x+52,y-70);ctx.lineTo(x+31,y-64);ctx.fill();
+    ctx.fillStyle="#7b2ff7";ctx.fillRect(x+8,y-62,50,12);
+  }else{ // baú do castelo
+    blockRect(ctx,x-2,y-71,70,71,"#b07a3f","#6e451c");
+    blockRect(ctx,x-6,y-96,78,30,"#8a5a2b","#6e451c");
+    ctx.fillStyle="#ffd166";ctx.fillRect(x+24,y-78,18,30);
+    ctx.fillStyle="#33241a";ctx.fillRect(x+30,y-66,6,10);
+    ctx.fillStyle="#5ee7f2";ctx.fillRect(x+8,y-116,16,16);
+    ctx.fillStyle="#ff5d8f";ctx.fillRect(x+44,y-120,14,14);
+  }
+}
+function drawGabriel(ctx,ts){
+  const jumping=game.jumpT>=0&&game.jumpT<1;
+  const jumpY=jumping?Math.sin(game.jumpT*Math.PI)*118:0;
+  const party=game.partyT>=0&&game.partyT<1?Math.abs(Math.sin(game.partyT*Math.PI*4))*54:0;
+  const trip=game.tripT>=0&&game.tripT<1?Math.sin(game.tripT*Math.PI)*.32:0;
+  const run=game.running&&!jumping?Math.sin(ts/95):Math.sin(ts/260)*.35;
+  const x=PLAYER_X,y=GROUND_Y-jumpY-party;
+  ctx.fillStyle="#00000028";ctx.beginPath();
+  ctx.ellipse(x,y+jumpY+party+7,44-jumpY*.12,9,0,0,7);ctx.fill();
+  ctx.save();ctx.translate(x,y);ctx.rotate(trip);ctx.scale(.8,.8);
+  // pernas correndo (de lado)
+  const legSwing=jumping?.55:run*.8;
+  ctx.save();ctx.translate(-8,-64);ctx.rotate(legSwing);
+  blockRect(ctx,-11,0,22,52,"#1d3557");blockRect(ctx,-11,48,34,15,"#e4572e","#a63a1c");ctx.restore();
+  ctx.save();ctx.translate(12,-64);ctx.rotate(-legSwing);
+  blockRect(ctx,-11,0,22,52,"#274b73");blockRect(ctx,-11,48,34,15,"#ff7a45","#a63a1c");ctx.restore();
+  // corpo e braços
+  blockRect(ctx,-27,-132,54,71,"#17b6cf","#0e7d94");
+  blockRect(ctx,-27,-76,54,15,"#0e7d94");
+  ctx.save();ctx.translate(-24,-126);ctx.rotate(jumping?-2.5:-run*.85);
+  blockRect(ctx,-10,0,20,54,"#1299b0");blockRect(ctx,-10,50,20,16,"#f2c48d");ctx.restore();
+  ctx.save();ctx.translate(24,-126);ctx.rotate(jumping?-2.9:run*.85);
+  blockRect(ctx,-10,0,20,54,"#17b6cf");blockRect(ctx,-10,50,20,16,"#f2c48d");ctx.restore();
+  // cabeça de lado, olhando para a direita
+  blockRect(ctx,-30,-196,62,64,"#f2c48d","#c98f55");
+  blockRect(ctx,-33,-204,68,26,"#4a3220");
+  blockRect(ctx,-33,-196,16,48,"#4a3220");
+  ctx.fillStyle="#33241a";ctx.fillRect(14,-168,9,12);
+  ctx.fillStyle="#ffffff";ctx.fillRect(17,-168,4,5);
+  ctx.strokeStyle="#a63a1c";ctx.lineWidth=4;ctx.beginPath();
+  if(jumping||party)ctx.arc(16,-146,9,0,Math.PI);
+  else{ctx.moveTo(8,-144);ctx.lineTo(24,-144)}
+  ctx.stroke();
+  ctx.fillStyle="#ff9e9e88";ctx.beginPath();ctx.arc(2,-150,8,0,7);ctx.fill();
+  ctx.restore();
+}
 
 
 // ---------- início ----------
