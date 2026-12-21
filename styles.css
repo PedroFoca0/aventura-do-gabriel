@@ -99,8 +99,13 @@ img{max-width:100%}
 .tex-obsidian{background:repeating-conic-gradient(#3a2566 0 25%,#241243 0 50%) 0 0/28px 28px}
 
 /* ---------- mapa / trilha ---------- */
-.biome{border:4px solid var(--ink);border-radius:18px;padding:16px 10px 8px;margin:18px 0;box-shadow:0 5px 0 rgba(0,0,0,.16);overflow:hidden}
-.biome h3{margin:0 6px 4px;font-size:25px;display:flex;align-items:center;gap:10px}
+.biome{position:relative;border:4px solid var(--ink);border-radius:18px;padding:16px 10px 8px;margin:22px 0;box-shadow:0 5px 0 rgba(0,0,0,.16);overflow:hidden}
+.biome-bg{position:absolute;inset:0;pointer-events:none}
+.biome-bg svg{display:block;width:100%;height:100%}
+.biome>*:not(.biome-bg){position:relative;z-index:1}
+.biome h3{margin:0 6px 4px;font-size:25px;display:flex;align-items:center;gap:10px;
+ text-shadow:0 2px 0 #ffffffb3,0 0 10px #ffffff99}
+.b2 h3{text-shadow:0 2px 0 #000000b3,0 0 10px #00000099}
 .biome h3 .chip{width:34px;height:34px;border:3px solid var(--ink);border-radius:8px;flex:0 0 34px}
 .b0{background:linear-gradient(#bfe8ff,#d9f7c4)}.b1{background:linear-gradient(#c8f2c0,#8fd694)}
 .b2{background:linear-gradient(#3a2566,#241243);color:#fff}.b2 h3{color:#ffd166}
@@ -120,7 +125,8 @@ img{max-width:100%}
 .phase.partial{color:var(--ink)}
 .phase.done{background-color:var(--green)}
 .phase .dbadge{position:absolute;right:-12px;top:-14px;font-size:24px;text-shadow:none}
-.plabel{margin-top:6px;line-height:1.15}
+.plabel{margin-top:6px;line-height:1.15;text-shadow:0 1px 0 #ffffffd9,0 0 8px #ffffffb3}
+.b2 .plabel{text-shadow:0 1px 0 #000000d9,0 0 8px #000000b3}
 .plabel strong{display:block;font-family:'Baloo 2';font-size:16px}
 .plabel small{display:block;font-weight:700;opacity:.85}
 .here{display:inline-block;margin-top:3px;background:var(--gold);color:var(--ink);border:2px solid var(--ink);

@@ -79,6 +79,10 @@ assert(css.includes(".gamebar")&&css.includes("#gameCanvas"),"barra de progresso
 // trajetória: certificado e contadores de escorregões
 assert(app.includes("Certificado da Aventura")&&app.includes("reparados"));
 
+// fundo de cenário em cada capítulo do mapa
+assert(app.includes("function biomeBg")&&app.includes("biomeBg(bi)"),"cenário por capítulo");
+assert(css.includes(".biome-bg")&&css.includes(".biome>*:not(.biome-bg)"),"fundo atrás da trilha");
+
 // cache-busting: index referencia hash do conteúdo atual
 const hash=f=>crypto.createHash("sha256").update(fs.readFileSync(__dirname+"/../"+f)).digest("hex").slice(0,10);
 for(const f of ["styles.css","app.js","config.js"])

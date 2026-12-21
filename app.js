@@ -166,6 +166,89 @@ function renderLogin(){
   };
 }
 
+// ---------- fundo de cada capítulo (cenário em blocos, atrás da trilha) ----------
+function biomeBg(bi){
+  const R=(x,y,w,h,c,o)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"${o?` opacity="${o}"`:""}/>`;
+  const cloud=(x,y,s,c)=>R(x,y,86*s,20*s,c||"#ffffff",.92)+R(x+16*s,y-14*s,44*s,16*s,c||"#ffffff",.92)+R(x+8*s,y+16*s,60*s,10*s,c||"#ffffff",.92);
+  const sun=(x,y)=>R(x-8,y-8,64,64,"#ffd166",.45)+R(x,y,48,48,"#ffb703")+R(x+8,y+8,32,32,"#ffd166");
+  const tree=(x,y,s,leaf,leaf2)=>R(x+26*s,y,18*s,86*s,"#7a4a21")+R(x+30*s,y,7*s,86*s,"#5f3717")
+    +R(x,y-64*s,70*s,66*s,leaf)+R(x+8*s,y-78*s,54*s,20*s,leaf)+R(x+10*s,y-52*s,18*s,16*s,leaf2)+R(x+42*s,y-34*s,16*s,14*s,leaf2);
+  const pine=(x,y,s,leaf,snow)=>R(x+22*s,y,14*s,52*s,"#6f4c2a")
+    +R(x,y-30*s,58*s,34*s,leaf)+R(x+8*s,y-58*s,42*s,32*s,leaf)+R(x+16*s,y-84*s,26*s,30*s,leaf)
+    +(snow?R(x+16*s,y-84*s,26*s,10*s,"#ffffff")+R(x+8*s,y-58*s,42*s,8*s,"#ffffff",.85):"");
+  const flower=(x,y,c)=>R(x+3,y,4,16,"#2e7d3b")+R(x,y-8,10,10,c)+R(x+3,y-5,4,4,"#fff3b0");
+  const tuft=(x,y,c)=>R(x,y,5,16,c)+R(x+8,y-6,5,22,c)+R(x+16,y,5,16,c);
+  const bush=(x,y,s,c,c2)=>R(x,y,64*s,34*s,c)+R(x+10*s,y-14*s,44*s,18*s,c)+R(x+12*s,y+6*s,14*s,12*s,c2)+R(x+40*s,y+12*s,12*s,10*s,c2);
+  const torch=(x,y)=>R(x-16,y-22,40,52,"#ffd166",.28)+R(x,y,8,34,"#7a4a21")+R(x-3,y-14,14,16,"#ffb703")+R(x,y-9,8,9,"#fff3b0");
+  const crystal=(x,y,s,c)=>R(x,y,14*s,44*s,c)+R(x+16*s,y+14*s,11*s,30*s,c)+R(x+3*s,y+4*s,5*s,34*s,"#ffffff",.55);
+  const scenes=[
+  // 0 Planície das Vogais: sol, nuvens, colinas, árvore, flores
+  sun(452,168)+cloud(128,176,1)+cloud(300,140,.75)+cloud(430,262,.7)
+    +R(0,612,600,148,"#8fd694")+R(0,612,210,26,"#a5e3a1")+R(390,600,210,38,"#a5e3a1")
+    +tree(118,560,1.15,"#3e9b4f","#58b368")+tree(452,586,.85,"#3e9b4f","#58b368")
+    +bush(150,648,1,"#58b368","#8fd694")+bush(408,664,.9,"#58b368","#8fd694")
+    +flower(196,676,"#ff5d8f")+flower(232,700,"#ffd166")+flower(368,684,"#ff5d8f")+flower(402,708,"#c77dff")
+    +tuft(168,716,"#2e7d3b")+tuft(330,726,"#2e7d3b")+tuft(446,720,"#2e7d3b")
+    +R(0,724,600,36,"#58b368")+R(0,724,600,10,"#3e9b4f"),
+  // 1 Floresta das Letras: árvores densas, cogumelos, vagalumes
+  cloud(150,150,.8,"#eaffea")+cloud(410,196,.65,"#eaffea")
+    +R(0,600,600,160,"#5da864")+R(0,600,600,22,"#6fbf73")
+    +tree(104,520,1.5,"#256b2b","#2f8f3a")+tree(438,506,1.6,"#256b2b","#2f8f3a")
+    +pine(196,586,1.1,"#1e5c2e")+pine(386,600,1,"#1e5c2e")
+    +bush(128,656,1.1,"#2f8f3a","#58b368")+bush(404,668,1,"#2f8f3a","#58b368")
+    +R(206,690,10,18,"#f2e3c6")+R(196,676,30,16,"#e4572e")+R(203,680,6,6,"#ffffff")+R(216,684,5,5,"#ffffff")
+    +R(392,706,9,15,"#f2e3c6")+R(384,694,26,14,"#e4572e")+R(391,698,5,5,"#ffffff")
+    +flower(262,716,"#ffd166")+flower(330,706,"#ff8fab")+tuft(300,730,"#1e5c2e")+tuft(170,728,"#1e5c2e")
+    +R(180,300,7,7,"#fff3b0",.9)+R(428,360,7,7,"#fff3b0",.9)+R(210,470,6,6,"#fff3b0",.8)+R(404,520,6,6,"#fff3b0",.8)
+    +R(0,728,600,32,"#3f9e4d")+R(0,728,600,9,"#2e7d3b"),
+  // 2 Caverna das Sílabas: estalactites, tochas, cristais, pedra
+  R(120,0,34,120,"#453e5c")+R(128,120,18,44,"#453e5c")+R(448,0,38,140,"#453e5c")+R(458,140,18,48,"#453e5c")
+    +R(268,0,26,74,"#3a3350")+R(275,74,12,30,"#3a3350")
+    +R(96,240,54,520,"#38304e")+R(104,240,14,520,"#453e5c")+R(450,220,54,540,"#38304e")+R(458,220,14,540,"#453e5c")
+    +torch(158,330)+torch(434,330)+torch(158,560)+torch(434,560)
+    +crystal(168,676,1.1,"#9d6bff")+crystal(398,690,.9,"#4dd8e6")+crystal(214,712,.7,"#4dd8e6")
+    +R(150,430,10,10,"#7ee8fa",.85)+R(442,470,10,10,"#ffd166",.85)+R(196,250,8,8,"#c77dff",.8)+R(410,262,8,8,"#7ee8fa",.8)
+    +R(0,716,600,44,"#2c2440")+R(0,716,600,10,"#453e5c")
+    +R(180,730,26,14,"#453e5c")+R(330,736,32,14,"#453e5c")+R(452,728,24,14,"#453e5c"),
+  // 3 Rio das Palavras: água, barquinho, juncos, areia
+  sun(140,164)+cloud(300,150,.85)+cloud(438,238,.7)
+    +R(0,596,150,164,"#f2d492")+R(450,596,150,164,"#f2d492")
+    +R(120,612,360,148,"#4db8e8")+R(120,612,360,16,"#7cc7ec")
+    +R(176,656,52,9,"#bdeaff")+R(300,690,64,9,"#bdeaff")+R(214,722,58,9,"#bdeaff")+R(368,648,46,9,"#bdeaff")
+    +tree(112,548,1,"#3e9b4f","#58b368")+bush(420,610,.9,"#58b368","#8fd694")
+    +R(404,640,64,18,"#a9743f")+R(412,658,48,12,"#8a5a2e")+R(432,596,8,46,"#6f4c2a")
+    +R(440,596,34,30,"#ffffff")+R(440,596,34,8,"#ff5d8f")
+    +tuft(158,640,"#2e7d3b")+tuft(176,668,"#2e7d3b")+tuft(428,700,"#2e7d3b")
+    +R(240,676,34,12,"#58b368")+R(252,668,12,10,"#ff8fab")+R(336,716,30,11,"#58b368")
+    +flower(196,716,"#ff5d8f")+flower(392,724,"#ffd166"),
+  // 4 Montanha das Palavras: montanhas nevadas, pinheiros, neve
+  cloud(140,158,.85)+cloud(408,214,.7)
+    +R(60,640,220,120,"#8fa8c4")+R(96,556,148,90,"#a8bed8")+R(132,478,76,84,"#c3d4e8")
+    +R(132,478,76,26,"#ffffff")+R(150,504,40,18,"#ffffff")
+    +R(330,648,230,112,"#7e97b8")+R(368,566,154,88,"#9db4d0")+R(404,492,82,80,"#bcd0e6")
+    +R(404,492,82,24,"#ffffff")+R(424,516,42,16,"#ffffff")
+    +R(0,700,600,60,"#eef6fb")+R(0,700,600,12,"#ffffff")
+    +pine(140,668,1.05,"#256b5c",1)+pine(420,676,.95,"#256b5c",1)+pine(212,700,.75,"#2e7d6b",1)+pine(356,706,.7,"#2e7d6b",1)
+    +R(196,300,8,8,"#ffffff",.95)+R(300,240,7,7,"#ffffff",.9)+R(410,330,8,8,"#ffffff",.95)
+    +R(250,420,7,7,"#ffffff",.85)+R(360,452,7,7,"#ffffff",.85)+R(168,520,7,7,"#ffffff",.9)
+    +R(268,690,30,26,"#ffffff")+R(275,664,17,17,"#ffffff")+R(281,670,4,4,"#33241a")+R(289,672,10,4,"#e4572e"),
+  // 5 Castelo da Celebração: torres, bandeiras, muralha, confetes
+  cloud(150,156,.8)+cloud(420,206,.65)
+    +R(118,330,74,430,"#b8a6d9")+R(110,306,90,34,"#9d8ac4")+R(122,306,16,20,"#9d8ac4")+R(148,306,16,20,"#9d8ac4")+R(174,306,16,20,"#9d8ac4")
+    +R(408,330,74,430,"#b8a6d9")+R(400,306,90,34,"#9d8ac4")+R(412,306,16,20,"#9d8ac4")+R(438,306,16,20,"#9d8ac4")+R(464,306,16,20,"#9d8ac4")
+    +R(150,252,8,58,"#6f4c2a")+R(158,252,40,24,"#e4572e")+R(442,252,8,58,"#6f4c2a")+R(450,252,40,24,"#7b2ff7")
+    +R(140,420,28,44,"#ffd166")+R(430,420,28,44,"#ffd166")+R(140,560,28,44,"#ffd166")+R(430,560,28,44,"#ffd166")
+    +R(192,640,216,120,"#c9b8e6")+R(192,640,216,20,"#9d8ac4")
+    +R(206,620,22,24,"#9d8ac4")+R(248,620,22,24,"#9d8ac4")+R(290,620,22,24,"#9d8ac4")+R(332,620,22,24,"#9d8ac4")+R(374,620,22,24,"#9d8ac4")
+    +R(272,676,56,84,"#6f4c2a")+R(280,684,40,76,"#8a5a2e")+R(296,716,8,10,"#ffd166")
+    +R(0,736,600,24,"#58b368")+R(0,736,600,8,"#3e9b4f")
+    +flower(196,726,"#ff5d8f")+flower(392,726,"#ffd166")
+    +R(214,300,10,14,"#ff5d8f")+R(300,262,10,14,"#ffd166")+R(386,310,10,14,"#4dd8e6")
+    +R(252,380,9,13,"#58b368")+R(348,398,9,13,"#c77dff")+R(298,470,9,13,"#ffb703")
+  ];
+  return `<div class="biome-bg" aria-hidden="true"><svg viewBox="0 0 600 760" preserveAspectRatio="xMidYMax slice" focusable="false">${scenes[bi]||""}</svg></div>`;
+}
+
 // ---------- mapa ----------
 function viewMap(){
   const cur=currentPhase(),done=doneCount(),unlocked=unlockedPhases();
@@ -197,7 +280,7 @@ function viewMap(){
   <p class="muted">0 tarefas <span style="float:right">100% · 90 tarefas</span></p>
   <p><strong>${allDone?"Presente desbloqueado! Hora de entregar o presente! 🎉":`Faltam ${90-done} tarefas para completar 100% (${done}/90)`}</strong>
   <span class="pill">${Math.round(done/90*100)}%</span></p></section>
-  ${BIOMES.map((b,bi)=>`<section class="biome b${bi}"><h3><span class="chip ${BIOME_TEX[bi]}"></span>${BIOME_ICON[bi]} ${esc(b)}</h3>
+  ${BIOMES.map((b,bi)=>`<section class="biome b${bi}">${biomeBg(bi)}<h3><span class="chip ${BIOME_TEX[bi]}"></span>${BIOME_ICON[bi]} ${esc(b)}</h3>
   <div class="trail">${PHASES.slice(bi*5,bi*5+5).map(p=>{
     const d=phaseDone(p.n),cls=d===3?"done":p.n===cur?"current":d>0?"partial":"locked";
     const comp=state.completions.find(c=>c.phase===p.n);
