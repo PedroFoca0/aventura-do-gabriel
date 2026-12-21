@@ -1,5 +1,5 @@
 "use strict";
-const BIOMES=["Planície das Vogais","Floresta das Letras","Mina dos Sons","Rio das Palavras","Montanha das Sílabas","Castelo da Leitura"];
+const BIOMES=["Planície das Vogais","Floresta das Letras","Caverna das Sílabas","Rio das Palavras","Montanha das Palavras","Castelo da Celebração"];
 const PHASES=[
 ["Caça às Vogais","A E I O U",["Pinte as vogais","Trace as vogais","Ligue a vogal à palavra"]],
 ["Começa com A","A",["Pinte quem começa com A","Circule o A","Trace o A"]],
@@ -88,16 +88,20 @@ function render(){
   else if(state.tab==="trajetoria")body=viewTrajectory();
   else if(state.tab==="escorregoes")body=state.pinOk?viewSlips():viewPin("escorregoes");
   else if(state.tab==="pais")body=state.pinOk?viewParents():viewPin("pais");
-  app.innerHTML=`<div class="wrap">
-    <section class="hero"><div class="blocks">🟩🟫💎🟫🟩</div><h1>A Aventura do Gabriel</h1>
-    <p>Gabriel, Júlio e Adriana — 30 fases de letrinhas nas férias</p>
-    <div class="hud"><span class="pill">❤️ ${done}/90 tarefas</span><span class="pill">⭐ ${t.xp} XP</span><span class="pill">💎 ${t.diamonds}</span></div>
-    <div class="card"><strong>🎁 Presente ao completar 100%!</strong>
-      <div class="bar"><i style="width:${done/90*100}%"></i></div>
-      <p class="muted">${done===90?"Você completou tudo! 🎉":`Faltam ${90-done} tarefas para completar a aventura.`}</p></div>
-    ${state.msg?`<p class="ok">${esc(state.msg)}</p>`:""}
-    </section>${body}</div>
-    <nav class="tabs">${[["mapa","🗺️ Mapa"],["jogo","🏃 Jogo"],["trajetoria","📸 Trajetória"],["escorregoes","🪨 Escorregões"],["pais","👨‍👩‍👦 Pais"]].map(([k,l])=>`<button class="${state.tab===k||(k==="mapa"&&state.tab==="fase")?"on":""}" data-tab="${k}">${l}</button>`).join("")}</nav>`;
+  const hearts="❤️".repeat(5);
+  app.innerHTML=`<header class="hudbar"><span class="hearts">${hearts}</span><span class="lvl">Nível ${Math.floor(t.xp/100)+1}</span><span class="xptxt">${t.xp} XP</span><span class="xpbar"><i style="width:${t.xp%100}%"></i></span><span class="dia">💎 ${t.diamonds}</span><span class="star">⭐ ${done}/90</span></header>
+  <div class="wrap ${state.tab==="jogo"?"wide":""}">
+    ${state.tab==="mapa"?`<section class="hero"><div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div>
+    <p class="hero-sub">Júlio, Adriana e</p><h1>A Aventura do Gabriel</h1>
+    <p>30 fases de letrinhas nas férias — uma missão curtinha por dia, sempre juntos.</p>
+    <div class="avatar" aria-hidden="true"><i class="hair"></i><i class="face"></i><i class="shirt"></i><i class="pants"></i></div>
+    <div class="hud"><span class="pill">📅 ${PHASES.filter(p=>phaseDone(p.n)===3).length}/30 dias</span><span class="pill">⭐ ${done}/90 tarefas</span><span class="pill">📸 ${done} fotos</span></div>
+    <div class="grass"></div></section>`:""}
+    ${state.msg?`<p class="ok toast">${esc(state.msg)}</p>`:""}
+    ${body}
+    ${state.tab==="mapa"?`<p class="muted center">Sem pressa e sem nota: pular um dia não estraga nada. É só continuar de onde pararam, no ritmo do Gabriel.</p>`:""}
+    </div>
+    <nav class="tabs">${[["mapa","🗺️ Mapa"],["jogo","🏃 Jogo"+(PHASES.some(p=>phaseDone(p.n)===3&&!state.plays.some(pl=>pl.phase===p.n))?' <em class="badge">!</em>':' 🔒')],["trajetoria","📸 Trajetória"],["escorregoes","🪨 Escorregões 🔒"],["pais","👨‍👩‍👦 Pais 🔒"]].map(([k,l])=>`<button class="${state.tab===k||(k==="mapa"&&state.tab==="fase")?"on":""}" data-tab="${k}">${l}</button>`).join("")}</nav>`;
   app.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;state.msg="";if(!["pais","escorregoes"].includes(state.tab))state.pinOk=false;render()});
   bind();
 }
@@ -117,16 +121,26 @@ function renderLogin(){
   };
 }
 function viewMap(){
-  const cur=currentPhase();
-  return `<section class="card"><h2>🗺️ Mapa da aventura</h2><p>Missão de hoje: <strong>Fase ${cur} — ${esc(PHASES[cur-1].title)}</strong></p>
-  ${BIOMES.map((b,bi)=>`<h3>${esc(b)}</h3><div class="map">${PHASES.slice(bi*5,bi*5+5).map(p=>{
-    const d=phaseDone(p.n),cls=d===3?"done":p.n===cur?"current":p.n<cur?"":"locked";
-    return `<button class="phase ${cls}" data-phase="${p.n}"><strong>Fase ${p.n}</strong><small>${esc(p.title)}</small><small>${"⭐".repeat(d)}${"☆".repeat(3-d)} ${d}/3</small></button>`}).join("")}</div>`).join("")}</section>`;
+  const cur=currentPhase(),done=doneCount();
+  const unlocked=PHASES.filter(p=>phaseDone(p.n)===3&&!state.plays.some(pl=>pl.phase===p.n));
+  return `<button class="mission" data-phase="${cur}">▶ Missão de hoje · Fase ${cur} de 30<br><strong>${esc(PHASES[cur-1].title)}</strong><small>${phaseDone(cur)}/3 tarefas feitas · 10 a 15 minutinhos</small></button>
+  <p class="center">Façam a atividade na folha ou falando, fora da tela. Depois voltem aqui, tirem a foto juntos e marquem a tarefa!</p>
+  <button class="${unlocked.length?"gamebtn":"gamebtn locked"}" data-goto="jogo">${unlocked.length?"🏃 Jogo liberado!":"🔒 Corrida das Letras — Complete as 3 tarefas do dia com foto para liberar uma rodada do jogo."}</button>
+  <section class="card present"><h2>🎁 Presente ao completar 100%!</h2>
+  <p>Se o Gabriel completar 100% da aventura — todas as 90 tarefas — ele ganha um presente!</p>
+  <div class="bar"><i style="width:${done/90*100}%"></i><span class="giftmark">🎁</span></div>
+  <p class="muted">0 tarefas <span style="float:right">100% · 90 tarefas</span></p>
+  <p><strong>${done===90?"Presente desbloqueado! Hora de entregar o presente!":`Faltam ${90-done} tarefas para completar 100% (${done}/90)`}</strong> <span class="pill">${Math.round(done/90*100)}%</span></p></section>
+  ${BIOMES.map((b,bi)=>`<section class="biome b${bi}"><h3>${esc(b)}</h3><div class="trail">${PHASES.slice(bi*5,bi*5+5).map((p,i)=>{
+    const d=phaseDone(p.n),cls=d===3?"done":p.n===cur?"current":d>0?"partial":"locked";
+    const comp=state.completions.find(c=>c.phase===p.n);
+    const url=comp&&d===3?(DEMO?comp.photo_path:state.photoUrls[comp.id]):"";
+    return `<div class="node ${i%2?"right":"left"}"><button class="phase ${cls}" data-phase="${p.n}" ${url?`style="background-image:url(${esc(url)})"`:""}><span class="pnum">${d===3?"💎":p.n===cur?"🧒":d>0?d+"/3":"🔒"}</span></button>
+    <div class="plabel"><strong>Fase ${p.n}</strong><small>${esc(p.title)}</small>${p.n===cur?'<em class="here">Gabriel está aqui!</em>':""}</div></div>`}).join("")}</div></section>`).join("")}`;
 }
 function viewPhase(n){
   const p=PHASES[n-1];
-  return `<section class="card"><button data-back>← Mapa</button><h2>Fase ${n} — ${esc(p.title)}</h2>
-  <p class="muted">${esc(p.biome)} · ${esc(p.focus)}</p>
+  return `<section class="card"><button data-back>← Voltar ao mapa</button><div class="phasehead"><p>FASE ${n} DE 30 · ${esc(p.focus)}</p><h2>${esc(p.title)}</h2></div><p>🧒 Um adulto lê em voz alta, o Gabriel faz na folha ou falando, e depois vocês tiram a foto juntos para marcar.</p><div class="segs">${[0,1,2].map(i=>`<i class="${phaseDone(n)>i?"on":""}"></i>`).join("")}</div><p class="muted">${phaseDone(n)}/3</p>${n===13?'<p class="warn">✂️ Recorte só com tesoura sem ponta e um adulto ao lado.</p>':""}
   ${p.tasks.map((task,i)=>{
     const comp=state.completions.find(c=>c.phase===n&&c.task===i+1);
     const url=comp?(DEMO?comp.photo_path:state.photoUrls[comp.id]):"";
@@ -135,18 +149,19 @@ function viewPhase(n){
     :`<p>Faça a tarefa no papel e tirem uma <strong>foto juntos</strong> para concluir.</p>
       <label>Quem fez junto? <select id="who-${i}"><option>Júlio</option><option>Adriana</option><option>Júlio e Adriana</option></select></label>
       <p><input type="file" id="photo-${i}" accept="image/*" capture="environment"></p>
-      <button data-complete="${i}">📸 Concluir com foto</button>`}
+      <button data-complete="${i}">📸 Tirar foto juntos e concluir</button>`}
     </div>${url?`<img src="${esc(url)}" alt="Foto da tarefa ${i+1} da fase ${n}">`:""}</div>`}).join("")}
-  ${phaseDone(n)===3?`<p class="ok">Fase completa! A Corrida das Letras está liberada na aba Jogo. 🏃</p>`:""}
+  ${phaseDone(n)===3?`<p class="ok banner">Fase completa! Vocês ganharam 1 diamante. 💎</p><button class="gamebtn" data-goto="jogo">🏃 Jogar a Corrida das Letras</button>`:""}
   </section>`;
 }
 function viewTrajectory(){
   const photos=[...state.completions].sort((a,b)=>a.phase-b.phase||a.task-b.task);
   return `<section class="card"><h2>📸 Férias com o Gabriel</h2>
-  <p>${doneCount()}/90 tarefas · ${photos.length} fotos na trajetória</p>
+  <div class="hud"><span class="pill">📅 ${PHASES.filter(p=>phaseDone(p.n)===3).length} dias</span><span class="pill">⭐ ${doneCount()} tarefas</span><span class="pill">📸 ${photos.length} fotos</span><span class="pill">💎 ${totals().diamonds}</span><span class="pill">✨ ${totals().xp} XP</span></div>
+  <h3>🏆 Conquistas</h3><ul>${[["Primeira foto",doneCount()>=1],["7 dias",PHASES.filter(p=>phaseDone(p.n)===3).length>=7],["Metade: 15 dias",PHASES.filter(p=>phaseDone(p.n)===3).length>=15],["45 tarefas",doneCount()>=45],["Reta final: 75 tarefas",doneCount()>=75],["100%: presente",doneCount()>=90],["30 dias completos",PHASES.filter(p=>phaseDone(p.n)===3).length>=30]].map(([n,ok])=>`<li>${ok?"✅":"🔒"} ${n}</li>`).join("")}</ul>
   ${doneCount()===90?`<p class="ok">🏆 Aventura completa: 100%! Presente desbloqueado!</p>`:""}
   <div class="grid">${photos.map(c=>{const url=DEMO?c.photo_path:state.photoUrls[c.id];
-    return `<figure>${url?`<img src="${esc(url)}" alt="Fase ${c.phase}">`:""}<figcaption>Fase ${c.phase} · Tarefa ${c.task}<br><small>com ${esc(c.accompanied_by)} · ${new Date(c.created_at).toLocaleDateString("pt-BR")}</small></figcaption></figure>`}).join("")||"<p>Ainda sem fotos. Complete a primeira tarefa!</p>"}</div>
+    return `<figure>${url?`<img src="${esc(url)}" alt="Fase ${c.phase}">`:""}<figcaption>Fase ${c.phase} · Tarefa ${c.task}<br><small>com ${esc(c.accompanied_by)} · ${new Date(c.created_at).toLocaleDateString("pt-BR")}</small></figcaption></figure>`}).join("")||"<p>A trajetória começa na primeira foto!</p>"}</div>
   <h3>🪨 Escorregões e reparos</h3>
   ${state.events.length?`<ul>${state.events.map(e=>`<li>${e.kind==="slip"?"🪨 Escorregão":"🔧 Reparo"} — ${esc(e.description)} <small>(${esc(e.registered_by)}, ${new Date(e.created_at).toLocaleDateString("pt-BR")})</small></li>`).join("")}</ul>`:"<p>Nenhum escorregão registrado.</p>"}
   </section>`;
@@ -165,7 +180,7 @@ function viewSlips(){
   return `<section class="card"><h2>🪨 Escorregões</h2>
   <p>Registrar um escorregão tira <strong>10 XP e 1 diamante</strong>, sem apagar tarefas nem fotos. A missão de reparo devolve tudo.</p>
   <form id="slipForm"><label>Quem registra? <select name="who"><option>Júlio</option><option>Adriana</option></select></label>
-  <p><input name="desc" required placeholder="O que aconteceu?"></p><button>Registrar escorregão</button></form>
+  <p><input name="desc" required placeholder="Categoria ou o que aconteceu? (ex.: Tela fora do combinado)"></p><button>Registrar escorregão</button></form>
   <h3>Missões de reparo pendentes</h3>
   ${pend.length?pend.map(s=>`<div class="task"><div style="flex:1"><strong>${esc(s.description)}</strong><p class="muted">${esc(s.registered_by)} · ${new Date(s.created_at).toLocaleDateString("pt-BR")}</p></div><button data-repair="${s.id}">🔧 Reparar</button></div>`).join(""):"<p>Nenhuma pendente. 🎉</p>"}
   <h3>Histórico</h3><ul>${state.events.map(e=>`<li>${e.kind==="slip"?"🪨":"🔧"} ${esc(e.description)} <small>${new Date(e.created_at).toLocaleDateString("pt-BR")}</small></li>`).join("")||"<li>Sem registros.</li>"}</ul></section>`;
@@ -177,7 +192,7 @@ function viewParents(){
   <p>Para o Gabriel, a meta exibida é <strong>100% (90 tarefas)</strong>. O presente já fica garantido com <strong>80% — ${goal} tarefas</strong>.</p>
   <div class="bar"><i style="width:${Math.min(100,done/goal*100)}%"></i></div>
   <p>${done>=goal?"✅ Presente garantido! Vocês decidem quando entregar.":`Faltam ${goal-done} tarefas para garantir o presente (${done}/${goal}).`}</p>
-  <h3>Resumo</h3><p>${done}/90 tarefas · ${state.plays.length} rodadas jogadas · ${pendingSlips().length} escorregões pendentes</p>
+  <h3>Como funciona</h3><p>Horário tranquilo, ler em voz alta, folha por 10–15 minutos, foto vale +10 XP, três tarefas = 1 diamante. Sem nota, sem comparação e sem pressa; não promete leitura em 30 dias nem substitui a escola. As fotos ficam só neste app, com login. Cuidado com a tesoura na Fase 13.</p><h3>Jogo 3D</h3><p>Libera após as 3 tarefas do dia com foto, 1 rodada por dia completo. Computador: setas/A/D, espaço/Enter, 1/2/3. Celular: tocar na tecla. Acerto de primeira +2 XP, 7+ acertos +1 diamante, errar só tropeça. O jogo não conta para o presente.</p><h3>Resumo</h3><p>${done}/90 tarefas · ${state.plays.length} rodadas jogadas · ${pendingSlips().length} escorregões pendentes</p>
   <h3>PIN</h3><button id="changePin">Trocar o PIN</button>
   <h3>Sessão</h3><button id="logout">Sair</button></section>`;
 }
@@ -198,6 +213,7 @@ function viewGame(){
 
 // ---------- ações ----------
 function bind(){
+  app.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>{state.tab=b.dataset.goto;render()});
   app.querySelectorAll("[data-phase]").forEach(b=>b.onclick=()=>{state.phase=+b.dataset.phase;state.tab="fase";render()});
   const back=app.querySelector("[data-back]");if(back)back.onclick=()=>{state.tab="mapa";render()};
   app.querySelectorAll("[data-complete]").forEach(b=>b.onclick=()=>completeTask(+b.dataset.complete,b));
@@ -232,7 +248,7 @@ async function completeTask(i,btn){
     }
     state.msg=phaseDone(n)===3?"Fase completa! Jogo liberado na aba Jogo 🏃":"Tarefa concluída! ⭐ +10 XP";
     render();
-  }catch(e){btn.disabled=false;btn.textContent="📸 Concluir com foto";alert("Não consegui salvar. Tente de novo.")}
+  }catch(e){btn.disabled=false;btn.textContent="📸 Tirar foto juntos e concluir";alert("Não consegui salvar. Tente de novo.")}
 }
 async function addEvent(kind,desc,who,slipId){
   if(DEMO){state.events.push({id:Date.now(),kind,description:desc,registered_by:who,slip_id:slipId,created_at:new Date().toISOString()});demoSave()}
